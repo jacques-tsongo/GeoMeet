@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --color-brand-50: #ecf8f4;
+  --color-brand-100: #d3efe6;
+  --color-brand-200: #a8dfce;
+  --color-brand-300: #72c8b0;
+  --color-brand-400: #3fab8f;
+  --color-brand-500: #1f8a70;
+  --color-brand-600: #176f5b;
+  --color-brand-700: #14594a;
+  --color-brand-800: #14473d;
+  --color-brand-900: #123b33;
+
+  --color-sand-50: #fff9ec;
+  --color-sand-100: #fff0cc;
+  --color-sand-200: #ffdf99;
+  --color-sand-300: #ffc95c;
+  --color-sand-400: #f59f00;
+  --color-sand-500: #d98500;
+  --color-sand-600: #b36600;
+
+  --shadow-card: 0 18px 45px rgba(21, 38, 33, 0.08);
+  --shadow-float: 0 24px 60px rgba(15, 40, 33, 0.18);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    @apply bg-brand-200 text-brand-900;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+}
+
+@layer components {
+  .surface-grid {
+    background-image:
+      radial-gradient(circle at 1px 1px, rgba(20, 71, 61, 0.12) 1px, transparent 0);
+    background-size: 26px 26px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Leaflet : la carte doit toujours occuper son conteneur.
+   --------------------------------------------------------------------------- */
+.leaflet-container {
+  height: 100%;
+  width: 100%;
+  background: #e7efec;
+  font-family: inherit;
+  z-index: 0;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(15, 40, 33, 0.18);
+}
+
+.user-marker {
+  background: transparent;
+  border: 0;
+}
+
+.user-marker__bubble {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  overflow: hidden;
+  border-radius: 9999px;
+  border: 3px solid #1f8a70;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(15, 40, 33, 0.28);
+  color: #14594a;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.user-marker__bubble img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Barre de défilement discrète pour les panneaux. */
+.thin-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(31, 138, 112, 0.35) transparent;
+}
+
+.thin-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+
+.thin-scrollbar::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background: rgba(31, 138, 112, 0.35);
+}
+
+.thin-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
