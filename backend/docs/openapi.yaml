@@ -1,0 +1,401 @@
+openapi: 3.0.3
+info:
+  title: GeoMeet API
+  version: 1.0.0
+  description: >-
+    API REST JSON du monolithe GeoMeet. Les pages ne sont plus rendues par
+    Express : le client React consomme uniquement ces endpoints et les
+    événements Socket.IO décrits dans la section realtime ci-dessous.
+servers:
+  - url: http://localhost:5400
+    description: Développement local
+tags:
+  - name: Auth
+  - name: Users
+  - name: Meetings
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: integer }
+        nom: { type: string }
+        prenom: { type: string }
+        email: { type: string, format: email }
+        telephone: { type: string }
+        photo: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AuthResult:
+      type: object
+      properties:
+        token: { type: string }
+        user: { $ref: '#/components/schemas/User' }
+    SearchUser:
+      type: object
+      properties:
+        id: { type: integer }
+        nom: { type: string }
+        prenom: { type: string }
+        email: { type: string, format: email }
+        telephone: { type: string }
+        photo: { type: string, nullable: true }
+        online: { type: boolean }
+    Peer:
+      type: object
+      properties:
+        id: { type: integer }
+        nom: { type: string }
+        prenom: { type: string }
+        photo: { type: string, nullable: true }
+    MeetingRequest:
+      type: object
+      properties:
+        id: { type: integer }
+        sender_id: { type: integer }
+        receiver_id: { type: integer }
+        status: { type: string, enum: [pending, accepted, rejected] }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        sender_nom: { type: string }
+        sender_prenom: { type: string }
+        sender_photo: { type: string, nullable: true }
+        receiver_nom: { type: string }
+        receiver_prenom: { type: string }
+        receiver_photo: { type: string, nullable: true }
+    DecoratedRequest:
+      allOf:
+        - $ref: '#/components/schemas/MeetingRequest'
+        - type: object
+          properties:
+            state: { type: string, enum: [PENDING, ACCEPTED, REJECTED] }
+            peer: { $ref: '#/components/schemas/Peer' }
+    MeetingSession:
+      type: object
+      properties:
+        id: { type: integer }
+        user1_id: { type: integer }
+        user2_id: { type: integer }
+        request_id: { type: integer, nullable: true }
+        is_active: { type: boolean }
+        started_at: { type: string, format: date-time }
+        ended_at: { type: string, format: date-time, nullable: true }
+        user1_nom: { type: string }
+        user1_prenom: { type: string }
+        user1_photo: { type: string, nullable: true }
+        user2_nom: { type: string }
+        user2_prenom: { type: string }
+        user2_photo: { type: string, nullable: true }
+    DecoratedSession:
+      allOf:
+        - $ref: '#/components/schemas/MeetingSession'
+        - type: object
+          properties:
+            state: { type: string, enum: [ACTIVE, ENDED] }
+            peer: { $ref: '#/components/schemas/Peer' }
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+paths:
+  /api/register:
+    post:
+      tags: [Auth]
+      summary: Créer un compte
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [nom, prenom, email, telephone, password, confirmPassword]
+              properties:
+                nom: { type: string }
+                prenom: { type: string }
+                email: { type: string, format: email }
+                telephone: { type: string }
+                photo: { type: string, nullable: true }
+                password: { type: string, format: password }
+                confirmPassword: { type: string, format: password }
+      responses:
+        '201':
+          description: Compte créé, token JWT inclus
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '400':
+          description: Champs manquants ou mots de passe différents
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Email déjà utilisé
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/login:
+    post:
+      tags: [Auth]
+      summary: Se connecter
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, format: email }
+                password: { type: string, format: password }
+      responses:
+        '200':
+          description: Connexion réussie
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResult' }
+        '400':
+          description: Email ou mot de passe manquant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '401':
+          description: Identifiants invalides
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/me:
+    get:
+      tags: [Users]
+      summary: Utilisateur connecté
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: Profil de l'utilisateur connecté (online: true)
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/User'
+                  - type: object
+                    properties:
+                      online: { type: boolean }
+        '401':
+          description: Token manquant ou invalide
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/users/search:
+    get:
+      tags: [Users]
+      summary: Rechercher un utilisateur (2 caractères minimum)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema: { type: string, minLength: 2 }
+      responses:
+        '200':
+          description: Liste des utilisateurs (tableau vide si q < 2)
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/SearchUser' }
+        '401':
+          description: Token manquant ou invalide
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/meetings/dashboard:
+    get:
+      tags: [Meetings]
+      summary: Demandes reçues, envoyées et sessions actives
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200':
+          description: État complet du tableau de bord
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  received:
+                    type: array
+                    items: { $ref: '#/components/schemas/DecoratedRequest' }
+                  sent:
+                    type: array
+                    items: { $ref: '#/components/schemas/DecoratedRequest' }
+                  activeSessions:
+                    type: array
+                    items: { $ref: '#/components/schemas/DecoratedSession' }
+        '401':
+          description: Token manquant ou invalide
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/meetings/request:
+    post:
+      tags: [Meetings]
+      summary: Envoyer une demande de rencontre
+      security: [{ bearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [receiver_id]
+              properties:
+                receiver_id: { type: integer }
+      responses:
+        '201':
+          description: Demande créée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingRequest' }
+        '400':
+          description: Destinataire invalide
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Utilisateur introuvable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Demande déjà en attente
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/meetings/request/{id}:
+    patch:
+      tags: [Meetings]
+      summary: Accepter ou refuser une demande reçue
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [accepted, rejected] }
+      responses:
+        '200':
+          description: Demande traitée ; une session est créée en cas d'acceptation
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  request: { $ref: '#/components/schemas/MeetingRequest' }
+                  session:
+                    allOf:
+                      - $ref: '#/components/schemas/MeetingSession'
+                      - nullable: true
+        '400':
+          description: Statut invalide
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Demande introuvable
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '409':
+          description: Demande déjà traitée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/meetings/session/{id}:
+    get:
+      tags: [Meetings]
+      summary: Détail d'une session active (participants uniquement)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Session avec état et pair
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DecoratedSession' }
+        '403':
+          description: Accès refusé (non-participant)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+        '404':
+          description: Session introuvable ou terminée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /api/meetings/session/{id}/end:
+    patch:
+      tags: [Meetings]
+      summary: Terminer une session (participants uniquement)
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer }
+      responses:
+        '200':
+          description: Session terminée
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MeetingSession' }
+        '404':
+          description: Session introuvable ou utilisateur non participant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+  /health:
+    get:
+      summary: Healthcheck
+      responses:
+        '200':
+          description: Service disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string }
+                  name: { type: string }
+x-realtime:
+  transport: socket.io
+  authentication: handshake auth.token (JWT)
+  clientEvents: [meeting:join, location:update]
+  serverEvents:
+    - meeting:request
+    - meeting:response
+    - meeting:started
+    - meeting:ended
+    - meeting:peer-joined
+    - location-update
+    - location:error
+    - users:online
+  description: >-
+    meeting:join (sessionId, callback) valide l'appartenance et renvoie
+    { ok, roomId, session, locations }. location:update { sessionId, latitude,
+    longitude, accuracy, timestamp } est relayé uniquement aux membres de la
+    room de la session. Aucune position n'est diffusée à tous les clients.
