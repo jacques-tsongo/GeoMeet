@@ -53,7 +53,7 @@ function markerHtml(user, color) {
   const inner = user?.photo
     ? `<img src="${escapeAttr(user.photo)}" alt="">`
     : `<span>${escapeHtml(getInitials(user))}</span>`
-  return `<div class="user-marker__bubble" style="border-color:${color}">${inner}</div>`
+  return `<div class="user-marker__bubble" style="--marker-color:${color}"><span class="user-marker__pulse"></span><span class="user-marker__inner">${inner}</span></div>`
 }
 
 export function useMeetingMap({ containerRef, currentUser, session }) {

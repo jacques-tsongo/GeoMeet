@@ -379,7 +379,7 @@ export function MeetingPage() {
 
       {session ? (
         <header className="pointer-events-none absolute inset-x-0 top-0 z-[600] p-3 sm:p-4">
-          <div className="pointer-events-auto mx-auto flex max-w-6xl items-center gap-2 rounded-2xl border border-white/70 bg-white/90 px-3 py-2 shadow-card backdrop-blur sm:gap-3">
+          <div className="pointer-events-auto mx-auto flex max-w-6xl items-center gap-2 rounded-2xl border border-white/60 bg-white/85 px-3 py-2 shadow-float ring-1 ring-black/5 backdrop-blur-xl sm:gap-3">
             <Button
               as={Link}
               to="/dashboard"
@@ -400,7 +400,7 @@ export function MeetingPage() {
               </p>
             </div>
 
-            <StateBadge state={session.state} />
+            <StateBadge state={session.state} className="hidden sm:inline-flex" />
 
             <span
               className={`hidden items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-flex ${
@@ -439,13 +439,13 @@ export function MeetingPage() {
 
       {session ? (
         <aside
-          className={`thin-scrollbar absolute bottom-3 left-3 right-3 z-[550] max-h-[64dvh] flex-col overflow-y-auto rounded-2xl border border-white/70 bg-white/95 p-4 shadow-float backdrop-blur lg:bottom-6 lg:left-6 lg:right-auto lg:max-h-[calc(100dvh-8rem)] lg:w-80 ${
+          className={`thin-scrollbar absolute bottom-3 left-3 right-3 z-[550] max-h-[64dvh] flex-col overflow-y-auto rounded-2xl border border-white/60 bg-white/90 p-4 shadow-float backdrop-blur-xl lg:bottom-6 lg:left-6 lg:right-auto lg:max-h-[calc(100dvh-8rem)] lg:w-80 ${
             sidebarOpen ? 'flex' : 'hidden lg:flex'
           }`}
         >
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h1 className="text-base font-extrabold tracking-tight text-slate-900">
+              <h1 className="font-display text-base font-extrabold tracking-tight text-ink-950">
                 Localisation en direct
               </h1>
               <p className="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">
@@ -464,19 +464,23 @@ export function MeetingPage() {
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <div className="rounded-xl bg-brand-50 px-3 py-2.5">
-              <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-brand-600">
+            <div className="relative overflow-hidden rounded-xl bg-gradient-to-br from-brand-600 to-brand-700 px-3 py-2.5 text-white">
+              <span
+                className="pointer-events-none absolute -right-4 -top-4 size-12 rounded-full bg-white/10 blur-md"
+                aria-hidden="true"
+              />
+              <p className="relative flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-brand-100">
                 <Route className="size-3" aria-hidden="true" />
                 Distance
               </p>
-              <p className="mt-1 text-lg font-extrabold text-brand-900">{metrics.distanceText}</p>
+              <p className="relative mt-1 font-display text-lg font-extrabold">{metrics.distanceText}</p>
             </div>
-            <div className="rounded-xl bg-slate-50 px-3 py-2.5">
+            <div className="rounded-xl bg-slate-50 px-3 py-2.5 ring-1 ring-inset ring-slate-200/60">
               <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-slate-500">
                 <Timer className="size-3" aria-hidden="true" />
                 Temps estimé
               </p>
-              <p className="mt-1 text-lg font-extrabold text-slate-800">{metrics.durationText}</p>
+              <p className="mt-1 font-display text-lg font-extrabold text-slate-800">{metrics.durationText}</p>
             </div>
           </div>
 
@@ -487,18 +491,25 @@ export function MeetingPage() {
             </div>
           ) : null}
 
-          <div className="mt-3 space-y-2">
+          <div className="mt-4 space-y-2">
             <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
               <Users className="size-3" aria-hidden="true" />
               Participants
             </p>
 
             <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-2.5">
-              <span className="rounded-full ring-2 ring-[#1971c2]">
-                <Avatar user={user} size="sm" />
+              <span className="relative">
+                <span className="block rounded-full ring-2 ring-[#1971c2]">
+                  <Avatar user={user} size="sm" />
+                </span>
+                <span
+                  className={`absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-white ${
+                    metrics.hasMine ? 'bg-emerald-500' : 'bg-slate-300'
+                  }`}
+                />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-slate-900">
+                <p className="truncate text-sm font-semibold text-ink-950">
                   {displayName(user)}{' '}
                   <span className="text-xs font-medium text-slate-400">(vous)</span>
                 </p>
@@ -509,11 +520,18 @@ export function MeetingPage() {
             </div>
 
             <div className="flex items-center gap-3 rounded-xl border border-slate-100 bg-white p-2.5">
-              <span className="rounded-full ring-2 ring-[#d94848]">
-                <Avatar user={session.peer} size="sm" />
+              <span className="relative">
+                <span className="block rounded-full ring-2 ring-[#d94848]">
+                  <Avatar user={session.peer} size="sm" />
+                </span>
+                <span
+                  className={`absolute -bottom-0.5 -right-0.5 size-3 rounded-full ring-2 ring-white ${
+                    metrics.hasPeer ? 'bg-emerald-500' : 'bg-slate-300'
+                  }`}
+                />
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-slate-900">
+                <p className="truncate text-sm font-semibold text-ink-950">
                   {displayName(session.peer)}
                 </p>
                 <p className="text-xs text-slate-500">
@@ -523,16 +541,16 @@ export function MeetingPage() {
             </div>
           </div>
 
-          <div className="mt-3">
+          <div className="mt-4">
             <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">
               <MapPin className="size-3" aria-hidden="true" />
               Itinéraire
             </p>
             {metrics.instructions.length ? (
-              <ol className="mt-2 space-y-2">
+              <ol className="relative mt-2 space-y-3">
                 {metrics.instructions.map((step, index) => (
-                  <li key={`${index}-${step}`} className="flex items-start gap-2 text-xs leading-5">
-                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[10px] font-bold text-brand-700">
+                  <li key={`${index}-${step}`} className="relative flex items-start gap-2 text-xs leading-5">
+                    <span className="relative z-10 mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-brand-50 text-[10px] font-bold text-brand-700 ring-1 ring-inset ring-brand-100">
                       {index + 1}
                     </span>
                     <span className="text-slate-600">{step}</span>
@@ -570,9 +588,15 @@ export function MeetingPage() {
       </button>
 
       {loading ? (
-        <div className="absolute inset-0 z-[800] flex flex-col items-center justify-center gap-3 bg-slate-50/90 px-6 text-center backdrop-blur">
-          <Spinner className="size-7" />
-          <p className="text-sm font-semibold text-slate-600">Connexion à la session...</p>
+        <div className="absolute inset-0 z-[800] flex flex-col items-center justify-center gap-4 bg-[#f5f8f7]/90 px-6 text-center backdrop-blur">
+          <div className="relative flex size-16 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-float">
+            <MapPin className="size-8" aria-hidden="true" />
+            <span className="absolute inset-0 animate-ping rounded-2xl bg-brand-400/40" />
+          </div>
+          <p className="flex items-center gap-2 text-sm font-semibold text-slate-600">
+            <Spinner className="size-4" />
+            Connexion à la session...
+          </p>
         </div>
       ) : null}
 
