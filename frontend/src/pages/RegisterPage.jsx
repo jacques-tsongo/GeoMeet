@@ -85,12 +85,18 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-card sm:p-8">
+    <div className="relative overflow-hidden rounded-3xl border border-slate-200/70 bg-white p-6 shadow-card sm:p-8">
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-400 via-brand-500 to-sand-400"
+        aria-hidden="true"
+      />
       <div className="mb-6">
-        <span className="flex size-11 items-center justify-center rounded-xl bg-brand-50 text-brand-700">
+        <span className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-brand-50 to-brand-100 text-brand-700 ring-1 ring-inset ring-brand-100">
           <UserPlus className="size-5" aria-hidden="true" />
         </span>
-        <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900">Inscription</h1>
+        <h1 className="mt-4 font-display text-2xl font-extrabold tracking-tight text-ink-950">
+          Inscription
+        </h1>
         <p className="mt-1 text-sm text-slate-500">
           Créez un profil pour envoyer et accepter des rencontres géolocalisées.
         </p>
