@@ -10,12 +10,14 @@ export function EmptyState({ icon: Icon, title, description, action, className, 
       )}
     >
       {Icon ? (
-        <span className="flex size-10 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm">
+        <span className="flex size-10 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm ring-1 ring-slate-200/70">
           <Icon className="size-5" aria-hidden="true" />
         </span>
       ) : null}
-      {title ? <p className="text-sm font-semibold text-slate-700">{title}</p> : null}
-      {description ? <p className="max-w-xs text-xs leading-5 text-slate-500">{description}</p> : null}
+      {title ? <p className="text-sm font-semibold text-ink-950">{title}</p> : null}
+      {description ? (
+        <p className="max-w-xs text-xs leading-5 text-slate-500">{description}</p>
+      ) : null}
       {action}
     </div>
   )

@@ -45,17 +45,23 @@ export function Modal({ open, onClose, title, description, children, footer, siz
             aria-modal="true"
             aria-label={title}
             className={cn(
-              'w-full overflow-hidden rounded-2xl bg-white shadow-float',
+              'relative w-full overflow-hidden rounded-3xl bg-white shadow-float ring-1 ring-black/5',
               SIZES[size] || SIZES.md,
             )}
             initial={{ opacity: 0, y: 24, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 16, scale: 0.98 }}
-            transition={{ duration: 0.22, ease: 'easeOut' }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
           >
+            <div
+              className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-400 via-brand-500 to-sand-400"
+              aria-hidden="true"
+            />
             <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-5 py-4">
               <div>
-                {title ? <h2 className="text-base font-semibold text-slate-900">{title}</h2> : null}
+                {title ? (
+                  <h2 className="font-display text-base font-bold text-ink-950">{title}</h2>
+                ) : null}
                 {description ? <p className="mt-1 text-sm text-slate-500">{description}</p> : null}
               </div>
               <button

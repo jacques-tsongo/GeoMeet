@@ -15,16 +15,16 @@ export const Field = forwardRef(function Field(
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       {label ? (
-        <label htmlFor={inputId} className="text-sm font-medium text-slate-700">
+        <label htmlFor={inputId} className="text-[13px] font-semibold text-slate-700">
           {label}
           {required ? <span className="ml-0.5 text-rose-500">*</span> : null}
         </label>
       ) : null}
 
-      <div className="relative">
+      <div className="group relative">
         {Icon ? (
           <Icon
-            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400"
+            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-brand-500"
             aria-hidden="true"
           />
         ) : null}
@@ -39,7 +39,8 @@ export const Field = forwardRef(function Field(
           aria-describedby={error || hint ? `${inputId}-help` : undefined}
           className={cn(
             'h-11 w-full rounded-xl border bg-white text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400',
-            'focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-100',
+            'hover:border-slate-300 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-100',
+            'disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400',
             Icon ? 'pl-10' : 'pl-3.5',
             isPassword ? 'pr-11' : 'pr-3.5',
             error ? 'border-rose-300 focus:border-rose-400 focus:ring-rose-100' : 'border-slate-200',
