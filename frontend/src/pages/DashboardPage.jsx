@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+  Activity,
   AlertCircle,
   Inbox,
   MapPinned,
+  Radio,
   RefreshCw,
   Send,
   Sparkles,
@@ -11,6 +13,7 @@ import {
 } from 'lucide-react'
 import { EmptyState } from '../components/common/EmptyState'
 import { Button } from '../components/common/Button'
+import { Reveal } from '../components/common/Reveal'
 import { DashboardPanel } from '../components/dashboard/DashboardPanel'
 import { RequestBanner } from '../components/dashboard/RequestBanner'
 import { RequestCard } from '../components/dashboard/RequestCard'
@@ -27,11 +30,11 @@ function PanelSkeleton() {
   return (
     <div className="space-y-2" aria-hidden="true">
       {[0, 1].map((row) => (
-        <div key={row} className="flex animate-pulse items-center gap-3 rounded-xl border border-slate-100 p-3">
-          <span className="size-10 rounded-full bg-slate-200" />
+        <div key={row} className="flex items-center gap-3 rounded-xl border border-slate-100 p-3">
+          <span className="skeleton size-10 rounded-full" />
           <div className="flex-1 space-y-2">
-            <span className="block h-3 w-2/3 rounded bg-slate-200" />
-            <span className="block h-2.5 w-1/2 rounded bg-slate-100" />
+            <span className="skeleton block h-3 w-2/3" />
+            <span className="skeleton block h-2.5 w-1/2" />
           </div>
         </div>
       ))}
@@ -232,27 +235,28 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <section className="relative overflow-hidden rounded-3xl bg-brand-900 px-5 py-6 text-white shadow-card sm:px-8 sm:py-8">
-        <div className="surface-grid absolute inset-0 opacity-20" aria-hidden="true" />
+      <section className="relative overflow-hidden rounded-[1.75rem] bg-brand-950 px-5 py-6 text-white shadow-card sm:px-8 sm:py-8">
+        <div className="aurora animate-aurora absolute inset-0 opacity-50" aria-hidden="true" />
+        <div className="surface-grid-light absolute inset-0 opacity-15" aria-hidden="true" />
         <div
           className="absolute -right-16 -top-20 size-64 rounded-full bg-brand-500/30 blur-3xl"
           aria-hidden="true"
         />
         <div
-          className="absolute -bottom-24 left-1/3 size-64 rounded-full bg-sand-400/20 blur-3xl"
+          className="absolute -bottom-24 left-1/3 size-64 rounded-full bg-sand-400/15 blur-3xl"
           aria-hidden="true"
         />
 
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-100">
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-brand-100/90">
               <Sparkles className="size-3.5" aria-hidden="true" />
               Tableau de bord · {today}
             </p>
-            <h1 className="mt-2 text-2xl font-extrabold tracking-tight sm:text-3xl">
+            <h1 className="mt-2 font-display text-2xl font-extrabold tracking-tight sm:text-3xl">
               Bonjour {user?.prenom || ''}
             </h1>
-            <p className="mt-1.5 max-w-xl text-sm leading-6 text-brand-100">
+            <p className="mt-1.5 max-w-xl text-sm leading-6 text-brand-100/80">
               Recherchez une personne, envoyez une demande et suivez les positions en direct une
               fois la rencontre acceptée.
             </p>
@@ -272,21 +276,30 @@ export function DashboardPage() {
           </div>
 
           <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            <div className="rounded-2xl bg-white/10 px-3 py-3 ring-1 ring-inset ring-white/15">
-              <p className="text-2xl font-extrabold">{pendingReceived}</p>
-              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-100">
+            <div className="rounded-2xl bg-white/[0.08] px-3 py-3 ring-1 ring-inset ring-white/15 backdrop-blur">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-white/10 text-sand-300">
+                <Inbox className="size-4" aria-hidden="true" />
+              </span>
+              <p className="mt-2 font-display text-2xl font-extrabold">{pendingReceived}</p>
+              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-100/80">
                 En attente
               </p>
             </div>
-            <div className="rounded-2xl bg-white/10 px-3 py-3 ring-1 ring-inset ring-white/15">
-              <p className="text-2xl font-extrabold">{activeCount}</p>
-              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-100">
+            <div className="rounded-2xl bg-white/[0.08] px-3 py-3 ring-1 ring-inset ring-white/15 backdrop-blur">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-white/10 text-emerald-300">
+                <Activity className="size-4" aria-hidden="true" />
+              </span>
+              <p className="mt-2 font-display text-2xl font-extrabold">{activeCount}</p>
+              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-100/80">
                 Sessions
               </p>
             </div>
-            <div className="rounded-2xl bg-white/10 px-3 py-3 ring-1 ring-inset ring-white/15">
-              <p className="text-2xl font-extrabold">{onlineIds.length}</p>
-              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-100">
+            <div className="rounded-2xl bg-white/[0.08] px-3 py-3 ring-1 ring-inset ring-white/15 backdrop-blur">
+              <span className="flex size-7 items-center justify-center rounded-lg bg-white/10 text-brand-200">
+                <Radio className="size-4" aria-hidden="true" />
+              </span>
+              <p className="mt-2 font-display text-2xl font-extrabold">{onlineIds.length}</p>
+              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-100/80">
                 En ligne
               </p>
             </div>
@@ -304,19 +317,21 @@ export function DashboardPage() {
         </div>
       ) : null}
 
-      <SearchPanel
-        query={query}
-        onQueryChange={handleQueryChange}
-        onSubmit={handleSearch}
-        searching={searching}
-        results={results}
-        hasSearched={hasSearched}
-        onSend={handleSend}
-        sendingId={sendingId}
-        sentIds={sentIds}
-      />
+      <Reveal>
+        <SearchPanel
+          query={query}
+          onQueryChange={handleQueryChange}
+          onSubmit={handleSearch}
+          searching={searching}
+          results={results}
+          hasSearched={hasSearched}
+          onSend={handleSend}
+          sendingId={sendingId}
+          sentIds={sentIds}
+        />
+      </Reveal>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <Reveal delay={0.05} className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         <DashboardPanel
           title="Demandes reçues"
           icon={Inbox}
@@ -388,7 +403,7 @@ export function DashboardPage() {
             />
           )}
         </DashboardPanel>
-      </div>
+      </Reveal>
 
       <RequestBanner
         request={banner}
