@@ -2,18 +2,35 @@
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
 
+  /* Brand — deep teal / emerald : confiance, précision, technologie. */
   --color-brand-50: #ecf8f4;
-  --color-brand-100: #d3efe6;
-  --color-brand-200: #a8dfce;
-  --color-brand-300: #72c8b0;
-  --color-brand-400: #3fab8f;
+  --color-brand-100: #d1efe5;
+  --color-brand-200: #a4dfcd;
+  --color-brand-300: #6fc8af;
+  --color-brand-400: #3dab8e;
   --color-brand-500: #1f8a70;
-  --color-brand-600: #176f5b;
-  --color-brand-700: #14594a;
-  --color-brand-800: #14473d;
-  --color-brand-900: #123b33;
+  --color-brand-600: #146e59;
+  --color-brand-700: #11584a;
+  --color-brand-800: #12473d;
+  --color-brand-900: #0f3b33;
+  --color-brand-950: #082822;
 
+  /* Inks — surfaces profondes et neutres teintés. */
+  --color-ink-50: #f4f7f6;
+  --color-ink-100: #e6ecea;
+  --color-ink-200: #cdd8d4;
+  --color-ink-300: #a7b7b1;
+  --color-ink-400: #758984;
+  --color-ink-500: #556a65;
+  --color-ink-600: #405450;
+  --color-ink-700: #33443f;
+  --color-ink-800: #233029;
+  --color-ink-900: #14201b;
+  --color-ink-950: #0a1310;
+
+  /* Accent chaleureux. */
   --color-sand-50: #fff9ec;
   --color-sand-100: #fff0cc;
   --color-sand-200: #ffdf99;
@@ -22,22 +39,40 @@
   --color-sand-500: #d98500;
   --color-sand-600: #b36600;
 
-  --shadow-card: 0 18px 45px rgba(21, 38, 33, 0.08);
-  --shadow-float: 0 24px 60px rgba(15, 40, 33, 0.18);
+  /* Ombres maîtrisées, en couches. */
+  --shadow-soft: 0 1px 2px rgba(15, 40, 33, 0.04), 0 8px 24px -16px rgba(15, 40, 33, 0.18);
+  --shadow-card: 0 1px 2px rgba(15, 40, 33, 0.05), 0 18px 45px -20px rgba(15, 40, 33, 0.22);
+  --shadow-float: 0 24px 60px -18px rgba(15, 40, 33, 0.32), 0 8px 20px -12px rgba(15, 40, 33, 0.2);
+  --shadow-glow: 0 0 0 1px rgba(31, 138, 112, 0.14), 0 18px 40px -16px rgba(31, 138, 112, 0.4);
+
+  --radius-4xl: 2rem;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 antialiased;
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    @apply bg-[#f5f8f7] text-slate-900 antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11", "ss01";
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    min-height: 100svh;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.022em;
   }
 
   ::selection {
-    @apply bg-brand-200 text-brand-900;
+    @apply bg-brand-200 text-brand-950;
   }
 
   :focus-visible {
@@ -46,10 +81,86 @@
 }
 
 @layer components {
+  /* Trame de points discrète pour les surfaces hero / marquantes. */
   .surface-grid {
-    background-image:
-      radial-gradient(circle at 1px 1px, rgba(20, 71, 61, 0.12) 1px, transparent 0);
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      rgba(17, 88, 74, 0.16) 1px,
+      transparent 0
+    );
     background-size: 26px 26px;
+  }
+
+  .surface-grid-light {
+    background-image: radial-gradient(
+      circle at 1px 1px,
+      rgba(255, 255, 255, 0.18) 1px,
+      transparent 0
+    );
+    background-size: 28px 28px;
+  }
+
+  /* Fine grille topographique. */
+  .surface-topo {
+    background-image:
+      linear-gradient(rgba(17, 88, 74, 0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(17, 88, 74, 0.06) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+
+  .text-gradient {
+    background: linear-gradient(120deg, #0f3b33 0%, #1f8a70 52%, #3dab8e 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .text-gradient-light {
+    background: linear-gradient(120deg, #ffffff 0%, #d1efe5 60%, #ffdf99 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  /* Halo radial doux pour fonds immersifs. */
+  .aurora {
+    background:
+      radial-gradient(60% 60% at 20% 20%, rgba(61, 171, 142, 0.35) 0%, transparent 60%),
+      radial-gradient(50% 50% at 85% 15%, rgba(245, 159, 0, 0.18) 0%, transparent 55%),
+      radial-gradient(60% 70% at 70% 90%, rgba(31, 138, 112, 0.28) 0%, transparent 60%);
+    filter: blur(8px);
+  }
+
+  .card-surface {
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-soft;
+  }
+
+  .skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: rgb(226 232 240 / 0.75);
+    border-radius: 0.6rem;
+  }
+
+  .skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background-image: linear-gradient(
+      90deg,
+      transparent,
+      rgba(255, 255, 255, 0.65),
+      transparent
+    );
+    animation: shimmer 1.6s infinite;
+  }
+
+  .press {
+    -webkit-tap-highlight-color: transparent;
+  }
+  .press:active {
+    transform: scale(0.985);
   }
 }
 
@@ -59,38 +170,112 @@
 .leaflet-container {
   height: 100%;
   width: 100%;
-  background: #e7efec;
-  font-family: inherit;
+  background: #dfeae6;
+  font-family: var(--font-sans);
   z-index: 0;
 }
 
-.leaflet-popup-content-wrapper {
-  border-radius: 12px;
-  box-shadow: 0 12px 32px rgba(15, 40, 33, 0.18);
+/* Habillage de la carte : teinte douce et lisible, cohérente avec la marque. */
+.leaflet-container .leaflet-tile-pane {
+  filter: saturate(0.92) contrast(1.02);
 }
 
+.leaflet-popup-content-wrapper {
+  border-radius: 14px;
+  box-shadow: 0 18px 40px -16px rgba(15, 40, 33, 0.4);
+  border: 1px solid rgba(17, 88, 74, 0.08);
+}
+
+.leaflet-popup-content {
+  margin: 10px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #14201b;
+}
+
+.leaflet-popup-tip {
+  box-shadow: none;
+}
+
+.leaflet-bar {
+  border: none !important;
+  box-shadow: 0 12px 30px -14px rgba(15, 40, 33, 0.5) !important;
+  border-radius: 14px !important;
+  overflow: hidden;
+}
+
+.leaflet-bar a {
+  width: 38px !important;
+  height: 38px !important;
+  line-height: 38px !important;
+  color: #11584a !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-bottom: 1px solid rgba(17, 88, 74, 0.08) !important;
+  font-size: 18px !important;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.leaflet-bar a:hover {
+  background: #ecf8f4 !important;
+  color: #0f3b33 !important;
+}
+
+.leaflet-control-attribution {
+  background: rgba(255, 255, 255, 0.72) !important;
+  border-radius: 8px 0 0 0;
+  font-size: 10px !important;
+  color: #556a65 !important;
+  padding: 2px 6px !important;
+  backdrop-filter: blur(6px);
+}
+
+.leaflet-control-attribution a {
+  color: #146e59 !important;
+}
+
+/* Marqueur utilisateur premium : anneau coloré, halo pulsé, avatar net. */
 .user-marker {
   background: transparent;
   border: 0;
 }
 
 .user-marker__bubble {
+  position: relative;
   display: grid;
   place-items: center;
   width: 54px;
   height: 54px;
+  border-radius: 9999px;
+}
+
+.user-marker__pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--marker-color, #1f8a70) 28%, transparent);
+  animation: marker-pulse 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  pointer-events: none;
+}
+
+.user-marker__inner {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
   overflow: hidden;
   border-radius: 9999px;
-  border: 3px solid #1f8a70;
-  background: #fff;
-  box-shadow: 0 10px 24px rgba(15, 40, 33, 0.28);
-  color: #14594a;
+  border: 3px solid var(--marker-color, #1f8a70);
+  background: #ffffff;
+  box-shadow: 0 10px 24px rgba(15, 40, 33, 0.28), 0 0 0 4px rgba(255, 255, 255, 0.6);
+  color: #0f3b33;
+  font-family: var(--font-display);
   font-size: 16px;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
 
-.user-marker__bubble img {
+.user-marker__inner img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -113,4 +298,77 @@
 
 .thin-scrollbar::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* ---------------------------------------------------------------------------
+   Animations.
+   --------------------------------------------------------------------------- */
+@keyframes shimmer {
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes marker-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  70% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+@keyframes float-soft {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes aurora-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2%, -3%, 0) scale(1.06);
+  }
+}
+
+.animate-float-soft {
+  animation: float-soft 7s ease-in-out infinite;
+}
+
+.animate-aurora {
+  animation: aurora-drift 18s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .skeleton::after,
+  .animate-float-soft,
+  .animate-aurora,
+  .user-marker__pulse {
+    animation: none !important;
+  }
 }
