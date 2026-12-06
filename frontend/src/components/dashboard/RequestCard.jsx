@@ -9,10 +9,12 @@ export function RequestCard({ request, type, onRespond, busy = false }) {
   const peer = request.peer || {}
 
   return (
-    <article className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 bg-white p-3 transition hover:border-slate-200 hover:bg-slate-50/60 sm:flex-nowrap">
-      <Avatar user={peer} size="sm" />
+    <article className="group flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 bg-white p-3 transition hover:border-brand-200/70 hover:bg-brand-50/30 sm:flex-nowrap">
+      <span className="rounded-full ring-2 ring-slate-100 transition group-hover:ring-brand-100">
+        <Avatar user={peer} size="sm" />
+      </span>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-slate-900">{displayName(peer)}</p>
+        <p className="truncate text-sm font-semibold text-ink-950">{displayName(peer)}</p>
         <p className="truncate text-xs text-slate-500">
           {type === 'received' ? 'Souhaite vous rencontrer' : 'Demande envoyée'}
           {request.created_at ? ` · ${formatTime(request.created_at)}` : ''}
