@@ -9,15 +9,22 @@ export function SessionCard({ session }) {
   const peer = session.peer || {}
 
   return (
-    <article className="flex flex-wrap items-center gap-3 rounded-xl border border-brand-100 bg-brand-50/40 p-3 transition hover:border-brand-200 sm:flex-nowrap">
-      <Avatar user={peer} size="sm" ring />
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-slate-900">{displayName(peer)}</p>
+    <article className="group relative flex flex-wrap items-center gap-3 overflow-hidden rounded-xl border border-brand-100 bg-gradient-to-br from-brand-50/70 to-white p-3 transition hover:border-brand-200 hover:shadow-sm sm:flex-nowrap">
+      <span
+        className="pointer-events-none absolute -right-6 -top-6 size-16 rounded-full bg-brand-200/30 blur-xl"
+        aria-hidden="true"
+      />
+      <div className="relative">
+        <Avatar user={peer} size="sm" ring />
+        <span className="absolute -bottom-0.5 -right-0.5 flex size-3.5 items-center justify-center rounded-full bg-emerald-500 ring-2 ring-white" />
+      </div>
+      <div className="relative min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-ink-950">{displayName(peer)}</p>
         <p className="truncate text-xs text-slate-500">
           Depuis {formatTime(session.started_at) || 'quelques instants'}
         </p>
       </div>
-      <div className="flex w-full items-center gap-2 sm:w-auto">
+      <div className="relative flex w-full items-center gap-2 sm:w-auto">
         <StateBadge state="ACTIVE" />
         <Button
           as={Link}
