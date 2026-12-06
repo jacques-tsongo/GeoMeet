@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react'
 import { ToastContext } from './toastContext'
 
@@ -9,16 +9,23 @@ const ICONS = {
   info: Info,
 }
 
-const STYLES = {
-  success: 'border-emerald-200 bg-white text-slate-800 [&_.toast-icon]:text-emerald-600',
-  error: 'border-rose-200 bg-white text-slate-800 [&_.toast-icon]:text-rose-600',
-  info: 'border-brand-200 bg-white text-slate-800 [&_.toast-icon]:text-brand-600',
+const CHIPS = {
+  success: 'bg-emerald-50 text-emerald-600 ring-emerald-100',
+  error: 'bg-rose-50 text-rose-600 ring-rose-100',
+  info: 'bg-brand-50 text-brand-600 ring-brand-100',
+}
+
+const ACCENTS = {
+  success: 'bg-emerald-500',
+  error: 'bg-rose-500',
+  info: 'bg-brand-500',
 }
 
 export function ToastProvider({ children }) {
   const [toasts, setToasts] = useState([])
   const timers = useRef(new Map())
   const counter = useRef(0)
+  const reduce = useReducedMotion()
 
   const dismiss = useCallback((id) => {
     const timer = timers.current.get(id)
@@ -63,15 +70,25 @@ export function ToastProvider({ children }) {
               <motion.div
                 key={toast.id}
                 layout
-                initial={{ opacity: 0, y: -14, scale: 0.96 }}
+                initial={reduce ? false : { opacity: 0, y: -14, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -8, scale: 0.97 }}
-                transition={{ duration: 0.2, ease: 'easeOut' }}
-                className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-xl border px-4 py-3 shadow-float ${STYLES[toast.type] || STYLES.info}`}
+                exit={reduce ? { opacity: 0 } : { opacity: 0, y: -8, scale: 0.97 }}
+                transition={{ duration: reduce ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                className="pointer-events-auto relative flex w-full max-w-sm items-start gap-3 overflow-hidden rounded-xl border border-slate-200/80 bg-white/95 py-3 pl-4 pr-3 shadow-float backdrop-blur"
                 role="status"
               >
-                <Icon className="toast-icon mt-0.5 size-5 shrink-0" aria-hidden="true" />
-                <p className="flex-1 text-sm font-medium leading-5">{toast.message}</p>
+                <span
+                  className={`absolute inset-y-0 left-0 w-1 ${ACCENTS[toast.type] || ACCENTS.info}`}
+                  aria-hidden="true"
+                />
+                <span
+                  className={`mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full ring-1 ring-inset ${CHIPS[toast.type] || CHIPS.info}`}
+                >
+                  <Icon className="size-4" aria-hidden="true" />
+                </span>
+                <p className="flex-1 pt-1 text-sm font-medium leading-5 text-slate-800">
+                  {toast.message}
+                </p>
                 <button
                   type="button"
                   onClick={() => dismiss(toast.id)}
@@ -88,3 +105,4 @@ export function ToastProvider({ children }) {
     </ToastContext.Provider>
   )
 }
+
