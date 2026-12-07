@@ -8,3 +8,17 @@ node_modules
 # Logs et systeme
 npm-debug.log*
 .DS_Store
+
+
+# Fichiers contenant les variables d'environnement
+.env
+.env.*
+!.env.example
+
+# Fichiers .env dans les sous-dossiers
+**/.env
+**/.env.*
+!**/.env.example
+
+# Dépendances
+node_modules/
