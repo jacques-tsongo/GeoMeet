@@ -15,6 +15,10 @@ export function SocketProvider({ children }) {
     }
 
     const instance = connectSocket(token)
+    if (!instance) {
+      queueMicrotask(() => setSocket(null))
+      return undefined
+    }
     queueMicrotask(() => setSocket(instance))
 
     const handleOnline = (ids) => {
