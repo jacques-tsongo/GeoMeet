@@ -44,36 +44,39 @@ function serializeRequest(request, userId) {
 async function createRequest(req, res) {
   try {
     const senderId = req.user.id;
-    const { receiver_id } = req.body;
-    if (!receiver_id || Number(receiver_id) === Number(senderId)) {
+    const receiverId = Number(req.body.receiver_id);
+    if (!Number.isInteger(receiverId) || receiverId <= 0 || receiverId === Number(senderId)) {
       return res.status(400).json({ message: 'Destinataire invalide.' });
     }
 
-    const receiver = await User.findById(receiver_id);
+    const receiver = await User.findById(receiverId);
     if (!receiver) {
       return res.status(404).json({ message: 'Utilisateur introuvable.' });
     }
 
     // Une demande est déjà en attente entre ces deux utilisateurs : on refuse
     // le doublon pour que le destinataire ne voie pas de demandes répétées.
-    const existing = await MeetingRequest.findPendingBetween(senderId, receiver_id);
+    const existing = await MeetingRequest.findPendingBetween(senderId, receiverId);
     if (existing) {
-      return res.status(409).json({ message: 'Une demande est deja en attente avec cet utilisateur.' });
+      return res.status(409).json({ message: 'Une demande est déjà en attente avec cet utilisateur.' });
     }
 
-    const request = await MeetingRequest.create(senderId, receiver_id);
+    const request = await MeetingRequest.create(senderId, receiverId);
     const io = req.app.get('io');
-    io.to(`user:${receiver_id}`).emit('meeting:request', request);
+    io.to(`user:${receiverId}`).emit('meeting:request', request);
     return res.status(201).json(request);
   } catch (error) {
-    return res.status(500).json({ message: 'Erreur lors de la demande.', error: error.message });
+    return res.status(500).json({ message: 'Erreur lors de la demande.' });
   }
 }
 
 async function respondToRequest(req, res) {
   try {
-    const { id } = req.params;
+    const id = Number(req.params.id);
     const { status } = req.body;
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: 'Demande invalide.' });
+    }
     if (!['accepted', 'rejected'].includes(status)) {
       return res.status(400).json({ message: 'Statut invalide.' });
     }
@@ -83,7 +86,7 @@ async function respondToRequest(req, res) {
       return res.status(404).json({ message: 'Demande introuvable.' });
     }
     if (request.status !== 'pending') {
-      return res.status(409).json({ message: 'Cette demande a deja ete traitee.' });
+      return res.status(409).json({ message: 'Cette demande a déjà été traitée.' });
     }
 
     const updated = await MeetingRequest.updateStatus(id, status);
@@ -111,7 +114,7 @@ async function respondToRequest(req, res) {
     }
     return res.json({ request: updated, session });
   } catch (error) {
-    return res.status(500).json({ message: 'Erreur lors de la reponse.', error: error.message });
+    return res.status(500).json({ message: 'Erreur lors de la réponse.' });
   }
 }
 
@@ -128,28 +131,36 @@ async function dashboard(req, res) {
       activeSessions: sessions.map((session) => serializeSession(session, req.user.id))
     });
   } catch (error) {
-    return res.status(500).json({ message: 'Erreur tableau de bord.', error: error.message });
+    return res.status(500).json({ message: 'Erreur tableau de bord.' });
   }
 }
 
 async function getSession(req, res) {
   try {
-    const session = await MeetingSession.findById(req.params.id);
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: 'Session invalide.' });
+    }
+    const session = await MeetingSession.findById(id);
     if (!session || !session.is_active) {
       return res.status(404).json({ message: 'Session introuvable.' });
     }
     if (![session.user1_id, session.user2_id].map(Number).includes(Number(req.user.id))) {
-      return res.status(403).json({ message: 'Acces refuse.' });
+      return res.status(403).json({ message: 'Accès refusé.' });
     }
     return res.json(serializeSession(session, req.user.id));
   } catch (error) {
-    return res.status(500).json({ message: 'Erreur session.', error: error.message });
+    return res.status(500).json({ message: 'Erreur session.' });
   }
 }
 
 async function endSession(req, res) {
   try {
-    const session = await MeetingSession.end(req.params.id, req.user.id);
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) {
+      return res.status(400).json({ message: 'Session invalide.' });
+    }
+    const session = await MeetingSession.end(id, req.user.id);
     if (!session) {
       return res.status(404).json({ message: 'Session introuvable.' });
     }
@@ -157,12 +168,12 @@ async function endSession(req, res) {
     // Notifie la room (participants présents sur la page rencontre) ET les
     // rooms personnelles des deux utilisateurs : ainsi, même un utilisateur
     // resté sur le tableau de bord est informé immédiatement de la fin.
-    io.to(meetingRoom(req.params.id)).emit('meeting:ended', session);
+    io.to(meetingRoom(id)).emit('meeting:ended', session);
     io.to(`user:${session.user1_id}`).emit('meeting:ended', session);
     io.to(`user:${session.user2_id}`).emit('meeting:ended', session);
     return res.json(session);
   } catch (error) {
-    return res.status(500).json({ message: 'Erreur fin de session.', error: error.message });
+    return res.status(500).json({ message: 'Erreur fin de session.' });
   }
 }
 
