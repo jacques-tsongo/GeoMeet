@@ -5,7 +5,7 @@ const express = require('express');
 const cors = require('cors');
 const { Server } = require('socket.io');
 
-const { port, allowedOrigins } = require('./config/env');
+const { port, isProduction, allowedOrigins, isOriginAllowed } = require('./config/env');
 const db = require('./config/db');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
@@ -15,14 +15,47 @@ const attachLocationSocket = require('./sockets/locationSocket');
 const app = express();
 
 app.disable('x-powered-by');
-app.use(cors({ origin: allowedOrigins, methods: ['GET', 'POST', 'PATCH', 'OPTIONS'] }));
+// Render place l'application derrière un proxy : nécessaire pour l'IP et le
+// protocole réels (utile aux logs, rate-limit et cookies éventuels).
+app.set('trust proxy', 1);
+
+const corsOptions = {
+  origin(origin, callback) {
+    // On répond "pas d'en-tête CORS" plutôt qu'une erreur 500 pour une
+    // origine non autorisée : le navigateur bloque, le serveur reste propre.
+    callback(null, isOriginAllowed(origin));
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  exposedHeaders: ['Content-Length'],
+  credentials: false,
+  optionsSuccessStatus: 204,
+  maxAge: 86400
+};
+
+app.use(cors(corsOptions));
+
+// Aucune réponse de l'API ne doit être mise en cache par le navigateur ni par
+// un proxy : les données d'un utilisateur ne doivent jamais survivre à une
+// déconnexion via l'historique ou le cache.
+app.use((req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  next();
+});
+
 app.use(express.json({ limit: '100kb' }));
 
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigins,
-    methods: ['GET', 'POST']
+    origin(origin, callback) {
+      callback(null, isOriginAllowed(origin));
+    },
+    methods: ['GET', 'POST'],
+    credentials: false
   }
 });
 
@@ -51,8 +84,18 @@ app.use((req, res) => {
 });
 
 app.use((error, req, res, next) => {
+  if (error && error.type === 'entity.parse.failed') {
+    return res.status(400).json({ message: 'Corps de requête JSON invalide.' });
+  }
+  if (error && error.type === 'entity.too.large') {
+    return res.status(413).json({ message: 'Requête trop volumineuse.' });
+  }
+
   const status = Number.isInteger(error.status) ? error.status : 500;
-  res.status(status).json({
+  if (status >= 500) {
+    console.error(`[GeoMeet] Erreur serveur : ${error.message || error}`);
+  }
+  return res.status(status).json({
     message: status === 500 ? 'Erreur interne du serveur.' : error.message
   });
 });
@@ -69,27 +112,61 @@ function logStartupError(error) {
     return;
   }
 
-  console.error('[GeoMeet] Vérifiez les paramètres de connexion et la disponibilité du serveur distant.');
+  if (error && error.code === 'DB_SSL_CA_MISSING') {
+    console.error("[GeoMeet] Certificat CA introuvable ou invalide.");
+    console.error('[GeoMeet] Fournissez DB_SSL_CA (contenu PEM) ou le fichier backend/certs/ca.pem.');
+    return;
+  }
+
   const details = db.describeDbError(error);
   console.error(`[GeoMeet] Détails : ${details}`);
 
-  if (error && error.code && error.code !== 'DB_ENV_MISSING') {
+  if (error && error.code) {
     console.error(`[GeoMeet] Code erreur : ${error.code}`);
+  }
+
+  const ssl = db.getSslInfo();
+  if (ssl.enabled) {
+    console.error(
+      `[GeoMeet] TLS activé (CA : ${ssl.caLoaded ? ssl.source : 'système'}). Vérifiez le certificat et l'hôte.`
+    );
+  } else {
+    console.error('[GeoMeet] TLS désactivé. FreeDB exige normalement TLS : définissez DB_SSL_CA.');
   }
 }
 
 async function start() {
+  // En production, un secret JWT absent ou par défaut annulerait toute la
+  // sécurité des tokens : on refuse de démarrer plutôt que de fonctionner
+  // avec une valeur connue publiquement.
+  const insecureSecrets = ['dev_secret', 'change_this_secret_in_production'];
+  if (isProduction && (!process.env.JWT_SECRET || insecureSecrets.includes(process.env.JWT_SECRET))) {
+    console.error('[GeoMeet] JWT_SECRET absent ou par défaut en production. Démarrage refusé.');
+    console.error('[GeoMeet] Définissez une valeur longue et aléatoire pour JWT_SECRET.');
+    process.exit(1);
+  }
+
+  if (isProduction && allowedOrigins.length === 0) {
+    console.warn(
+      "[GeoMeet] FRONTEND_URL n'est pas défini en production : toutes les requêtes cross-origin seront bloquées."
+    );
+  }
+
   console.log('[GeoMeet] Démarrage du serveur...');
   console.log('[GeoMeet] Vérification de la base de données...');
 
+  let info;
   try {
-    await db.testConnection();
+    info = await db.testConnection();
   } catch (error) {
     logStartupError(error);
     await db.closePool();
     process.exit(1);
   }
 
+  if (info && info.ssl) {
+    console.log('[GeoMeet] Connexion TLS à FreeDB établie.');
+  }
   console.log('[GeoMeet] Connexion à la base de données réussie.');
   console.log('[GeoMeet] Base de données : MySQL/MariaDB');
 
