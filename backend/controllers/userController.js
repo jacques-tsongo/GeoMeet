@@ -45,16 +45,19 @@ async function searchUsers(req, res) {
     const users = await User.search(q, req.user.id);
     return res.json(users.map((user) => ({ ...user, online: isOnline(user.id) })));
   } catch (error) {
-    return res.status(500).json({ message: 'Erreur lors de la recherche.', error: error.message });
+    return res.status(500).json({ message: 'Erreur lors de la recherche.' });
   }
 }
 
 async function me(req, res) {
   try {
     const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: 'Utilisateur introuvable.' });
+    }
     return res.json({ ...user, online: true });
   } catch (error) {
-    return res.status(500).json({ message: 'Erreur utilisateur.', error: error.message });
+    return res.status(500).json({ message: 'Erreur utilisateur.' });
   }
 }
 
