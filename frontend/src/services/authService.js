@@ -15,4 +15,13 @@ export const authService = {
     const { data } = await api.get('/me')
     return data
   },
+
+  // Révoque le token côté serveur. On transmet explicitement le token car le
+  // stockage local est déjà vidé au moment de l'appel (déconnexion immédiate).
+  async logout(token) {
+    if (!token) return
+    await api.post('/logout', null, {
+      headers: { Authorization: `Bearer ${token}` },
+    })
+  },
 }
