@@ -50,6 +50,8 @@ export function RegisterPage() {
       }
     }
     if (!values.password) next.password = 'Le mot de passe est requis.'
+    else if (values.password.length < 6)
+      next.password = 'Le mot de passe doit contenir au moins 6 caractères.'
     if (!values.confirmPassword) next.confirmPassword = 'La confirmation est requise.'
     else if (values.password !== values.confirmPassword) {
       next.confirmPassword = 'Les mots de passe ne correspondent pas.'
