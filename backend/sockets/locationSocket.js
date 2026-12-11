@@ -2,6 +2,7 @@ const jwt = require('jsonwebtoken');
 const Location = require('../models/Location');
 const MeetingSession = require('../models/MeetingSession');
 const { setOnline, setOffline, listOnlineIds } = require('../controllers/userController');
+const { isTokenRevoked } = require('../config/tokenStore');
 
 function meetingRoom(sessionId) {
   return `meeting_${sessionId}`;
@@ -15,12 +16,20 @@ function attachLocationSocket(io) {
       return next(new Error('Token manquant.'));
     }
 
+    let decoded;
     try {
-      socket.user = jwt.verify(token, process.env.JWT_SECRET || 'dev_secret');
-      return next();
+      decoded = jwt.verify(token, process.env.JWT_SECRET || 'dev_secret');
     } catch (error) {
       return next(new Error('Token invalide.'));
     }
+
+    // Un token révoqué (déconnexion) ne peut plus ouvrir de connexion temps réel.
+    if (isTokenRevoked(decoded.jti)) {
+      return next(new Error('Session terminée.'));
+    }
+
+    socket.user = decoded;
+    return next();
   });
 
   io.on('connection', (socket) => {
@@ -108,8 +117,8 @@ function attachLocationSocket(io) {
         const timestamp = Number.isFinite(payload.timestamp) ? payload.timestamp : Date.now();
         // 'socket.to(...)' exclut l'émetteur : seul l'autre participant du room
         // reçoit la position. Le nom/photo ne transitent pas ici (données privées).
-        socket.to(meetingRoom(sessionId)).emit('location-update', {
-          sessionId,
+        socket.to(meetingRoom(session.id)).emit('location-update', {
+          sessionId: session.id,
           userId,
           latitude,
           longitude,
