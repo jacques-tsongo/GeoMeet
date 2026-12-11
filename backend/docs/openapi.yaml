@@ -7,7 +7,7 @@ info:
     Express : le client React consomme uniquement ces endpoints et les
     événements Socket.IO décrits dans la section realtime ci-dessous.
 servers:
-  - url: http://localhost:5400
+  - url: http://localhost:5900
     description: Développement local
 tags:
   - name: Auth
