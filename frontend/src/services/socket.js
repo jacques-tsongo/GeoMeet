@@ -1,17 +1,28 @@
 import { io } from 'socket.io-client'
 import { API_URL } from './api'
 
-const DEFAULT_SOCKET_URL = 'http://localhost:5400'
+const isDev = import.meta.env.DEV
+const DEV_FALLBACK_SOCKET_URL = 'http://localhost:5900'
 
-export const SOCKET_URL = (
-  import.meta.env.VITE_SOCKET_URL || API_URL.replace(/\/api$/, '') || DEFAULT_SOCKET_URL
+// Déduction : VITE_SOCKET_URL > dérivé de VITE_API_URL (on retire /api) >
+// repli localhost uniquement en développement. Jamais localhost en production.
+const derivedFromApi = API_URL ? API_URL.replace(/\/api$/, '') : ''
+export const SOCKET_URL = String(
+  import.meta.env.VITE_SOCKET_URL || derivedFromApi || (isDev ? DEV_FALLBACK_SOCKET_URL : ''),
 ).replace(/\/+$/, '')
 
 let socket = null
 let currentToken = null
 
 export function connectSocket(token) {
-  if (!token) return null
+  if (!token || !SOCKET_URL) {
+    if (!SOCKET_URL) {
+      console.error(
+        '[GeoMeet] URL Socket.IO introuvable. Définissez VITE_SOCKET_URL (ou VITE_API_URL) vers le backend Render.',
+      )
+    }
+    return null
+  }
 
   if (socket && currentToken === token) {
     if (!socket.connected) socket.connect()
