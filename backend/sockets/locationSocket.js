@@ -73,26 +73,28 @@ function attachLocationSocket(io) {
         // que les DEUX marqueurs soient visibles dès l'ouverture de la carte.
         socket.to(roomId).emit('meeting:peer-joined', { userId, sessionId });
 
-        // Renvoie les dernières positions connues des deux participants.
-        // Cela permet au client de resynchroniser l'état dès la (re)connexion
-        // sans attendre le prochain signal GPS. On ajoute un timestamp (epoch
-        // ms) pour que le client puisse ignorer une position plus ancienne
-        // que celle qu'il affiche déjà (évite les marqueurs qui "reculent").
-        const [locUser1, locUser2] = await Promise.all([
-          Location.findByUserId(session.user1_id),
-          Location.findByUserId(session.user2_id)
-        ]);
+        // Renvoie UNIQUEMENT la position récente du partenaire (ou null).
+        // Sa propre position ne vient jamais de la base : le client utilise
+        // exclusivement son GPS. Une position de plus de 120 s est considérée
+        // comme périmée et n'est pas renvoyée.
+        const peerId = Number(session.user1_id) === Number(userId)
+          ? session.user2_id
+          : session.user1_id;
+        const partnerLocation = await Location.findRecentByUserId(peerId, 120);
         const withTimestamp = (loc) => {
           if (!loc) return null;
           const ts = new Date(loc.updated_at).getTime();
           return { ...loc, timestamp: isFinite(ts) ? ts : Date.now() };
         };
-        const locations = {
-          [session.user1_id]: withTimestamp(locUser1),
-          [session.user2_id]: withTimestamp(locUser2)
-        };
 
-        if (callback) callback({ ok: true, roomId, session, locations });
+        if (callback) {
+          callback({
+            ok: true,
+            roomId,
+            session,
+            partnerLocation: withTimestamp(partnerLocation)
+          });
+        }
       } catch (error) {
         if (callback) callback({ ok: false, message: 'Impossible de rejoindre la rencontre.' });
       }
@@ -121,6 +123,16 @@ function attachLocationSocket(io) {
         // Les envois trop rapides sont ignorés silencieusement, AVANT tout
         // accès à la base de données.
         const now = Date.now();
+
+        // Une mesure GPS trop ancienne (> 120 s) ou aberrante (> 30 s dans le
+        // futur) est ignorée. Sans timestamp, on conserve le comportement
+        // existant (Date.now() plus bas).
+        if (Number.isFinite(payload.timestamp)) {
+          if (payload.timestamp < now - 120000 || payload.timestamp > now + 30000) {
+            return;
+          }
+        }
+
         if (now - lastLocationAcceptedAt < 900) {
           return;
         }

@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const Location = require('../models/Location');
 const MeetingRequest = require('../models/MeetingRequest');
 const MeetingSession = require('../models/MeetingSession');
 const User = require('../models/User');
@@ -208,26 +209,54 @@ async function getSession(req, res) {
 }
 
 async function endSession(req, res) {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({ message: 'Session invalide.' });
+  }
+
+  let client;
   try {
-    const id = Number(req.params.id);
-    if (!Number.isInteger(id) || id <= 0) {
-      return res.status(400).json({ message: 'Session invalide.' });
-    }
-    const session = await MeetingSession.end(id, req.user.id);
-    if (!session) {
-      return res.status(404).json({ message: 'Session introuvable.' });
-    }
-    const io = req.app.get('io');
-    // Notifie la room (participants présents sur la page rencontre) ET les
-    // rooms personnelles des deux utilisateurs : ainsi, même un utilisateur
-    // resté sur le tableau de bord est informé immédiatement de la fin.
-    io.to(meetingRoom(id)).emit('meeting:ended', session);
-    io.to(`user:${session.user1_id}`).emit('meeting:ended', session);
-    io.to(`user:${session.user2_id}`).emit('meeting:ended', session);
-    return res.json(session);
+    client = await db.connect();
   } catch (error) {
     return res.status(500).json({ message: 'Erreur fin de session.' });
   }
+
+  let session;
+  try {
+    await client.query('BEGIN');
+
+    session = await MeetingSession.end(id, req.user.id, client);
+    if (!session) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ message: 'Session introuvable.' });
+    }
+
+    // Nettoie les positions des deux participants, sauf si l'un d'eux a une
+    // autre session active avec quelqu'un d'autre. Fait AVANT le COMMIT et
+    // donc avant l'émission de meeting:ended.
+    await Location.deleteIfNoOtherActiveSession(session.user1_id, client);
+    await Location.deleteIfNoOtherActiveSession(session.user2_id, client);
+
+    await client.query('COMMIT');
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch (_) {
+      // La transaction est peut-être déjà annulée : on ignore.
+    }
+    return res.status(500).json({ message: 'Erreur fin de session.' });
+  } finally {
+    client.release();
+  }
+
+  const io = req.app.get('io');
+  // Notifie la room (participants présents sur la page rencontre) ET les
+  // rooms personnelles des deux utilisateurs : ainsi, même un utilisateur
+  // resté sur le tableau de bord est informé immédiatement de la fin.
+  io.to(meetingRoom(id)).emit('meeting:ended', session);
+  io.to(`user:${session.user1_id}`).emit('meeting:ended', session);
+  io.to(`user:${session.user2_id}`).emit('meeting:ended', session);
+  return res.json(session);
 }
 
 module.exports = { createRequest, respondToRequest, dashboard, getSession, endSession };

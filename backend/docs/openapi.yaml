@@ -385,9 +385,12 @@ x-realtime:
     - meeting:peer-joined
     - location-update
     - location:error
-    - users:online
   description: >-
     meeting:join (sessionId, callback) valide l'appartenance et renvoie
-    { ok, roomId, session, locations }. location:update { sessionId, latitude,
-    longitude, accuracy, timestamp } est relayé uniquement aux membres de la
-    room de la session. Aucune position n'est diffusée à tous les clients.
+    { ok, roomId, session, partnerLocation }. partnerLocation est la position
+    récente (120 s maximum) du partenaire, ou null ; la position de
+    l'utilisateur lui-même n'est jamais renvoyée depuis la base.
+    location:update { sessionId, latitude, longitude, accuracy, timestamp } est
+    relayé uniquement aux membres de la room de la session ; un timestamp de
+    plus de 120 s (ou de plus de 30 s dans le futur) est ignoré. Aucune
+    position n'est diffusée à tous les clients.
