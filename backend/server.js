@@ -7,6 +7,7 @@ const { Server } = require('socket.io');
 
 const { port, isProduction, allowedOrigins, isOriginAllowed } = require('./config/env');
 const db = require('./config/db');
+const { runMigrations } = require('./db/migrate');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const meetingRoutes = require('./routes/meetings');
@@ -103,18 +104,18 @@ app.use((error, req, res, next) => {
 attachLocationSocket(io);
 
 function logStartupError(error) {
-  console.error('[GeoMeet] ÉCHEC DE CONNEXION À LA BASE DE DONNÉES.');
+  console.error('[GeoMeet] ÉCHEC DE CONNEXION À POSTGRESQL.');
 
   if (error && error.code === 'DB_ENV_MISSING') {
     const missing = Array.isArray(error.missing) ? error.missing.join(', ') : 'inconnues';
     console.error(`[GeoMeet] Variables d'environnement manquantes : ${missing}.`);
-    console.error('[GeoMeet] Vérifiez le fichier .env (DB_HOST, DB_USER, DB_NAME, DB_PORT).');
+    console.error('[GeoMeet] Renseignez DATABASE_URL dans le fichier .env.');
     return;
   }
 
-  if (error && error.code === 'DB_SSL_CA_MISSING') {
-    console.error("[GeoMeet] Certificat CA introuvable ou invalide.");
-    console.error('[GeoMeet] Fournissez DB_SSL_CA (contenu PEM) ou le fichier backend/certs/ca.pem.');
+  if (error && error.code === 'DB_URL_INVALID') {
+    console.error('[GeoMeet] DATABASE_URL invalide ou absente.');
+    console.error('[GeoMeet] Local : External Database URL Render. Render : Internal Database URL.');
     return;
   }
 
@@ -126,13 +127,11 @@ function logStartupError(error) {
   }
 
   const ssl = db.getSslInfo();
-  if (ssl.enabled) {
-    console.error(
-      `[GeoMeet] TLS activé (CA : ${ssl.caLoaded ? ssl.source : 'système'}). Vérifiez le certificat et l'hôte.`
-    );
-  } else {
-    console.error('[GeoMeet] TLS désactivé. FreeDB exige normalement TLS : définissez DB_SSL_CA.');
-  }
+  console.error(
+    `[GeoMeet] Hôte PostgreSQL : ${ssl.host || 'inconnu'} (${
+      ssl.local ? 'local' : ssl.internal ? 'interne' : 'externe'
+    }), TLS : ${ssl.enabled ? 'activé' : 'désactivé'}.`
+  );
 }
 
 async function start() {
@@ -153,7 +152,7 @@ async function start() {
   }
 
   console.log('[GeoMeet] Démarrage du serveur...');
-  console.log('[GeoMeet] Vérification de la base de données...');
+  console.log('[GeoMeet] Vérification de PostgreSQL...');
 
   let info;
   try {
@@ -164,11 +163,30 @@ async function start() {
     process.exit(1);
   }
 
-  if (info && info.ssl) {
-    console.log('[GeoMeet] Connexion TLS à FreeDB établie.');
+  console.log('[GeoMeet] Connexion à PostgreSQL réussie.');
+  console.log('[GeoMeet] Base de données : PostgreSQL');
+  if (info) {
+    console.log(
+      `[GeoMeet] Hôte : ${info.host} (${
+        info.local ? 'local' : info.internal ? 'interne' : 'externe'
+      }), TLS : ${info.ssl ? 'activé' : 'désactivé'}.`
+    );
   }
-  console.log('[GeoMeet] Connexion à la base de données réussie.');
-  console.log('[GeoMeet] Base de données : MySQL/MariaDB');
+
+  // Applique les migrations versionnées (idempotent, non destructif).
+  // Désactivable avec AUTO_MIGRATE=false si les migrations sont gérées à part.
+  if (String(process.env.AUTO_MIGRATE || 'true').toLowerCase() !== 'false') {
+    try {
+      const { applied } = await runMigrations();
+      if (applied.length > 0) {
+        console.log(`[GeoMeet] ${applied.length} migration(s) PostgreSQL appliquée(s).`);
+      }
+    } catch (error) {
+      console.error(`[GeoMeet] Échec des migrations PostgreSQL : ${error.message}`);
+      await db.closePool();
+      process.exit(1);
+    }
+  }
 
   server.on('error', async (error) => {
     if (error && error.code === 'EADDRINUSE') {
@@ -181,8 +199,31 @@ async function start() {
   });
 
   server.listen(port, '0.0.0.0', () => {
-    console.log(`[GeoMeet] Serveur API disponible sur le port ${port}.`);
+    console.log('[GeoMeet] Serveur API disponible.');
+    console.log(`[GeoMeet] Port : ${port}.`);
   });
+
+  // Arrêt propre (Render envoie SIGTERM) : on cesse d'accepter des requêtes,
+  // on ferme Socket.IO puis le pool PostgreSQL.
+  let shuttingDown = false;
+  async function shutdown(signal) {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log(`[GeoMeet] Arrêt du serveur (${signal})...`);
+    io.close();
+    server.close(async () => {
+      await db.closePool();
+      process.exit(0);
+    });
+    // Filet de sécurité si des connexions restent ouvertes.
+    setTimeout(async () => {
+      await db.closePool();
+      process.exit(0);
+    }, 10000).unref();
+  }
+
+  process.on('SIGTERM', () => shutdown('SIGTERM'));
+  process.on('SIGINT', () => shutdown('SIGINT'));
 }
 
 start();
