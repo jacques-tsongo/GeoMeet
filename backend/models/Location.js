@@ -1,20 +1,20 @@
 const db = require('../config/db');
 
 async function upsert({ userId, latitude, longitude, accuracy }) {
-  await db.execute(
+  await db.query(
     `INSERT INTO locations (user_id, latitude, longitude, accuracy)
-     VALUES (?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE
-       latitude = VALUES(latitude),
-       longitude = VALUES(longitude),
-       accuracy = VALUES(accuracy),
-       updated_at = CURRENT_TIMESTAMP`,
+     VALUES ($1, $2, $3, $4)
+     ON CONFLICT (user_id) DO UPDATE SET
+       latitude = EXCLUDED.latitude,
+       longitude = EXCLUDED.longitude,
+       accuracy = EXCLUDED.accuracy,
+       updated_at = now()`,
     [userId, latitude, longitude, accuracy || null]
   );
 }
 
 async function findByUserId(userId) {
-  const [rows] = await db.execute('SELECT * FROM locations WHERE user_id = ?', [userId]);
+  const { rows } = await db.query('SELECT * FROM locations WHERE user_id = $1', [userId]);
   return rows[0];
 }
 
