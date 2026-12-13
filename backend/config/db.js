@@ -1,124 +1,122 @@
-const fs = require('fs');
-const path = require('path');
-const mysql = require('mysql2/promise');
+const { Pool } = require('pg');
 require('dotenv').config();
 
-const REQUIRED_DB_ENV = ['DB_HOST', 'DB_USER', 'DB_NAME'];
-const CA_FILE_PATH = path.join(__dirname, '..', 'certs', 'ca.pem');
+// Configuration PostgreSQL centralisée.
+//
+// Une SEULE variable pilote la connexion : DATABASE_URL.
+//   - En local (ordinateur)      : External Database URL Render (+ TLS).
+//   - En production (Render)     : Internal Database URL Render (réseau privé).
+//
+// Aucun identifiant n'est écrit dans le code : tout vient de l'environnement.
+
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 
-// État SSL résolu une seule fois au démarrage. Il n'est jamais journalisé
-// avec la valeur du certificat : uniquement la source et le chemin.
-const sslState = {
-  enabled: false,
-  caLoaded: false,
-  source: null,
+// État résolu une seule fois au démarrage (jamais journalisé avec le secret).
+const state = {
+  configured: false,
+  host: null,
+  database: null,
+  local: false,
+  internal: false,
+  ssl: false,
   error: null
 };
 
-function getMissingDbEnv() {
-  return REQUIRED_DB_ENV.filter((name) => {
-    const value = process.env[name];
-    return typeof value !== 'string' || value.trim() === '';
-  });
+function getDatabaseUrl() {
+  const url = process.env.DATABASE_URL;
+  if (typeof url !== 'string' || url.trim() === '') return null;
+  return url.trim();
 }
 
-function normalizePem(value) {
-  if (typeof value !== 'string') return null;
-  // Certaines plateformes injectent les retours à la ligne littéraux "\n".
-  const pem = value.replace(/\\n/g, '\n').trim();
-  return pem.includes('BEGIN CERTIFICATE') ? pem : null;
-}
-
-function readCaFromFile() {
+function parseDatabaseUrl(raw) {
+  let parsed;
   try {
-    if (!fs.existsSync(CA_FILE_PATH)) return null;
-    return normalizePem(fs.readFileSync(CA_FILE_PATH, 'utf8'));
-  } catch (error) {
-    sslState.error = `Impossible de lire le certificat ${CA_FILE_PATH}.`;
+    parsed = new URL(raw);
+  } catch (_) {
     return null;
   }
-}
 
-function resolveSsl() {
-  const host = String(process.env.DB_HOST || 'localhost').trim();
+  const host = parsed.hostname || '';
   const isLocalHost = LOCAL_HOSTS.has(host.toLowerCase());
-  const explicit = String(process.env.DB_SSL || '').trim().toLowerCase();
+  // Render : l'URL interne utilise un nom d'hôte court sans domaine
+  // (ex. dpg-xxxxx-a). L'URL externe utilise un FQDN public
+  // (ex. dpg-xxxxx-a.oregon-postgres.render.com).
+  const internal = !isLocalHost && !host.includes('.');
+  const hasSslMode = parsed.searchParams.has('sslmode');
 
-  // 1) Priorité au contenu PEM fourni par la plateforme (Render : DB_SSL_CA).
-  // 2) Repli sur le fichier local backend/certs/ca.pem (développement).
-  const envCa = normalizePem(process.env.DB_SSL_CA);
-  let ca = envCa;
-  let source = envCa ? 'env:DB_SSL_CA' : null;
-
-  if (!ca) {
-    ca = readCaFromFile();
-    if (ca) source = `file:${CA_FILE_PATH}`;
-  }
-
-  // Décision d'activation :
-  // - DB_SSL=false  -> jamais (cas d'un MySQL local sans TLS).
-  // - DB_SSL=true   -> toujours.
-  // - non défini    -> activé pour tout hôte distant, désactivé pour localhost.
-  let enabled;
-  if (explicit === 'false') {
-    enabled = false;
-  } else if (explicit === 'true') {
-    enabled = true;
-  } else {
-    enabled = !isLocalHost;
-  }
-
-  const ssl = enabled
-    ? {
-        rejectUnauthorized: true,
-        minVersion: 'TLSv1.2',
-        ...(ca ? { ca } : {}),
-        // Optionnel : utile si le certificat serveur ne correspond pas
-        // exactement au nom d'hôte fourni par FreeDB.
-        ...(process.env.DB_SSL_SERVERNAME ? { servername: process.env.DB_SSL_SERVERNAME } : {})
-      }
-    : null;
-
-  sslState.enabled = enabled;
-  sslState.caLoaded = Boolean(ca);
-  sslState.source = enabled ? source || 'systeme' : (ca ? source : null);
-
-  if (enabled && !ca) {
-    sslState.error =
-      'TLS activé mais aucun certificat CA fourni (DB_SSL_CA ou backend/certs/ca.pem).';
-  }
-
-  return ssl;
-}
-
-function buildDbConfig() {
-  const ssl = resolveSsl();
   return {
-    host: process.env.DB_HOST || 'localhost',
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'geomeet',
-    port: Number(process.env.DB_PORT || 3306),
-    waitForConnections: true,
-    connectionLimit: 10,
-    queueLimit: 0,
-    connectTimeout: 10000,
-    enableKeepAlive: true,
-    keepAliveInitialDelay: 0,
-    charset: 'utf8mb4',
-    ...(ssl ? { ssl } : {})
+    connectionString: parsed.toString(),
+    host,
+    database: parsed.pathname ? parsed.pathname.replace(/^\//, '') : null,
+    isLocalHost,
+    internal,
+    hasSslMode
   };
 }
 
-const pool = mysql.createPool(buildDbConfig());
+function buildPoolConfig() {
+  const raw = getDatabaseUrl();
+  if (!raw) {
+    state.error =
+      "DATABASE_URL est absent. Renseignez l'External Database URL (local) ou l'Internal Database URL (Render).";
+    return null;
+  }
+
+  const info = parseDatabaseUrl(raw);
+  if (!info) {
+    state.error = "DATABASE_URL n'est pas une URL PostgreSQL valide.";
+    return null;
+  }
+
+  const config = {
+    connectionString: info.connectionString,
+    max: Number(process.env.DB_POOL_MAX || 10),
+    idleTimeoutMillis: Number(process.env.DB_IDLE_TIMEOUT_MS || 30000),
+    connectionTimeoutMillis: Number(process.env.DB_CONNECT_TIMEOUT_MS || 10000),
+    statement_timeout: Number(process.env.DB_STATEMENT_TIMEOUT_MS || 15000),
+    query_timeout: Number(process.env.DB_QUERY_TIMEOUT_MS || 15000),
+    application_name: 'geomeet',
+    keepAlive: true
+  };
+
+  // Gestion TLS :
+  // - Si la chaîne de connexion contient déjà un paramètre sslmode, on laisse
+  //   pg l'appliquer tel quel (on ne remplace JAMAIS un réglage explicite).
+  // - Sinon, on active TLS uniquement pour un hôte externe (Render externe).
+  //   L'URL interne Render et localhost restent sans TLS (réseau privé/local).
+  if (!info.hasSslMode && !info.isLocalHost && !info.internal) {
+    config.ssl = { rejectUnauthorized: false };
+  }
+
+  state.configured = true;
+  state.host = info.host;
+  state.database = info.database;
+  state.local = info.isLocalHost;
+  state.internal = info.internal;
+  state.ssl = Boolean(config.ssl) || info.hasSslMode;
+
+  return config;
+}
+
+const poolConfig = buildPoolConfig();
+const pool = new Pool(poolConfig || {});
+
+// Une erreur sur un client inactif du pool ne doit jamais crasher le process :
+// on la journalise (sans secret) et on laisse le pool remplacer le client.
+pool.on('error', (error) => {
+  console.error(`[GeoMeet] Erreur inattendue du pool PostgreSQL : ${describeDbError(error)}`);
+});
+
+function getDbEnvMissing() {
+  return getDatabaseUrl() ? [] : ['DATABASE_URL'];
+}
 
 function getSslInfo() {
   return {
-    enabled: sslState.enabled,
-    caLoaded: sslState.caLoaded,
-    source: sslState.source,
-    error: sslState.error
+    enabled: state.ssl,
+    host: state.host,
+    local: state.local,
+    internal: state.internal
   };
 }
 
@@ -128,11 +126,10 @@ function describeDbError(error) {
   }
 
   const code = String(error.code || '');
-  const errno = error.errno;
   const message = String(error.message || '');
   const lower = message.toLowerCase();
 
-  // --- Problèmes de certificat / TLS ---
+  // --- TLS / certificats ---
   const tlsCodes = new Set([
     'DEPTH_ZERO_SELF_SIGNED_CERT',
     'SELF_SIGNED_CERT_IN_CHAIN',
@@ -146,101 +143,86 @@ function describeDbError(error) {
     'ERR_SSL_TLSV1_ALERT_UNKNOWN_CA',
     'EPROTO'
   ]);
-  if (tlsCodes.has(code)) {
-    return 'Problème de certificat SSL/TLS. Le certificat serveur n’est pas reconnu par le CA fourni (vérifiez DB_SSL_CA / backend/certs/ca.pem, la date et le nom d’hôte).';
+  if (tlsCodes.has(code) || lower.includes('certificate') || lower.includes('ssl') || lower.includes('tls')) {
+    return "Problème SSL/TLS avec PostgreSQL. Vérifiez que l'URL externe Render contient ?sslmode=require (ou que DATABASE_URL est correcte).";
   }
 
-  // --- caching_sha2_password sans TLS ---
-  if (
-    code === 'ER_NOT_SUPPORTED_AUTH_MODE' ||
-    lower.includes('caching_sha2_password') ||
-    lower.includes('public key retrieval') ||
-    code === 'PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED'
-  ) {
-    return 'Authentification caching_sha2_password impossible sans TLS. Activez SSL/TLS avec le certificat CA officiel de FreeDB (ne pas utiliser allowPublicKeyRetrieval).';
-  }
-
+  // --- Réseau ---
   if (code === 'ECONNREFUSED') {
-    return 'Connexion refusée par le serveur MySQL/MariaDB (hôte ou port incorrect, service arrêté, ou accès bloqué).';
+    return 'Connexion refusée par PostgreSQL (hôte/port incorrect ou service indisponible).';
   }
-  if (code === 'ETIMEDOUT' || code === 'ENETUNREACH' || code === 'EHOSTUNREACH' || errno === 'ETIMEDOUT') {
-    return 'Délai dépassé ou serveur MySQL/MariaDB inaccessible (réseau, hôte, pare-feu ou port).';
+  if (code === 'ETIMEDOUT' || code === 'ENETUNREACH' || code === 'EHOSTUNREACH') {
+    return 'Délai dépassé ou serveur PostgreSQL inaccessible (réseau, pare-feu ou port).';
   }
-  if (code === 'ENOTFOUND') {
-    return "Hôte de base de données introuvable (nom d'hôte/DNS incorrect).";
+  if (code === 'ENOTFOUND' || lower.includes('getaddrinfo')) {
+    return "Hôte PostgreSQL introuvable (nom d'hôte/DNS incorrect).";
   }
-  if (code === 'ER_ACCESS_DENIED_ERROR' || code === 'ER_ACCESS_DENIED_NO_PASSWORD_ERROR') {
-    return 'Accès refusé : identifiants de base de données incorrects.';
-  }
-  if (code === 'ER_BAD_DB_ERROR') {
-    return 'Base de données inexistante ou nom de base incorrect.';
-  }
-  if (code === 'ER_DBACCESS_DENIED_ERROR') {
-    return 'Accès refusé à la base de données demandée.';
-  }
-  if (code === 'ER_PARSE_ERROR' || code === 'ER_NO_SUCH_TABLE' || code === 'ER_BAD_FIELD_ERROR') {
-    return 'Erreur de requête SQL lors de la vérification de la base de données.';
-  }
-  if (code === 'ER_CON_COUNT_ERROR') {
-    return 'Le serveur MySQL/MariaDB refuse la connexion (trop de connexions).';
-  }
-  if (code === 'ECONNRESET' || code === 'PROTOCOL_CONNECTION_LOST') {
-    return 'Connexion au serveur MySQL/MariaDB interrompue.';
+  if (code === 'ECONNRESET') {
+    return 'Connexion à PostgreSQL interrompue.';
   }
 
-  if (lower.includes('certificate') || lower.includes('ssl') || lower.includes('tls')) {
-    return 'Problème SSL/TLS lors de la connexion à la base de données. Vérifiez le certificat CA et la configuration TLS du serveur MySQL.';
+  // --- Authentification / base ---
+  if (code === '28P01') {
+    return 'Accès refusé : mot de passe PostgreSQL incorrect.';
   }
+  if (code === '28000') {
+    return 'Accès refusé : authentification PostgreSQL refusée.';
+  }
+  if (code === '3D000') {
+    return 'Base de données inexistante ou nom de base incorrect.';
+  }
+  if (code === '42501') {
+    return "Privilèges insuffisants sur la base de données pour l'utilisateur PostgreSQL.";
+  }
+  if (code === '42P01') {
+    return 'Table introuvable : le schéma doit être initialisé (npm run db:migrate).';
+  }
+  if (code === '57P03') {
+    return 'PostgreSQL démarre ou refuse temporairement les connexions. Réessayez dans quelques secondes.';
+  }
+  if (code === '53300') {
+    return 'Trop de connexions PostgreSQL (pool saturé).';
+  }
+
   if (lower.includes('timeout')) {
-    return 'Délai de connexion dépassé lors de la tentative de connexion à la base de données.';
+    return 'Délai de connexion dépassé lors de la tentative de connexion à PostgreSQL.';
   }
-  if (lower.includes('access denied')) {
-    return 'Accès refusé : identifiants de base de données incorrects.';
+  if (lower.includes('password') || lower.includes('authentication')) {
+    return 'Authentification PostgreSQL refusée : identifiants incorrects.';
   }
-  if (lower.includes('unknown database')) {
-    return 'Base de données inexistante ou nom de base incorrect.';
-  }
-  if (lower.includes('getaddrinfo') || lower.includes('enotfound')) {
-    return "Hôte de base de données introuvable (nom d'hôte/DNS incorrect).";
+  if (lower.includes('does not exist')) {
+    return "La base de données ou l'objet demandé n'existe pas.";
   }
 
-  return 'Erreur inattendue lors de la vérification de la connexion à la base de données.';
+  return 'Erreur inattendue lors de la vérification de la connexion PostgreSQL.';
 }
 
 async function testConnection() {
-  const missing = getMissingDbEnv();
+  const missing = getDbEnvMissing();
   if (missing.length > 0) {
-    const err = new Error(`Variables d'environnement manquantes: ${missing.join(', ')}`);
+    const err = new Error(`Variables d'environnement manquantes : ${missing.join(', ')}`);
     err.code = 'DB_ENV_MISSING';
     err.missing = missing;
     throw err;
   }
-
-  // Sur Render, la variable DB_SSL_CA doit contenir le PEM complet. Si elle
-  // est absente et que le fichier local n'existe pas non plus, on prévient
-  // sans jamais exposer de secret.
-  if (sslState.error) {
-    const err = new Error(sslState.error);
-    err.code = 'DB_SSL_CA_MISSING';
+  if (state.error) {
+    const err = new Error(state.error);
+    err.code = 'DB_URL_INVALID';
     throw err;
   }
 
-  let connection;
-  try {
-    connection = await pool.getConnection();
-    // Vérification réelle : on n'annonce jamais un succès sans requête SQL.
-    await connection.query('SELECT 1 AS ok');
-  } finally {
-    if (connection) connection.release();
+  // Vérification réelle : on n'annonce jamais un succès sans requête SQL.
+  const result = await pool.query('SELECT 1 AS ok');
+  if (!result.rows.length || Number(result.rows[0].ok) !== 1) {
+    throw new Error('La vérification PostgreSQL (SELECT 1) a échoué.');
   }
 
   return {
-    host: process.env.DB_HOST,
-    port: Number(process.env.DB_PORT || 3306),
-    database: process.env.DB_NAME,
-    user: process.env.DB_USER,
-    ssl: sslState.enabled,
-    sslSource: sslState.source
+    host: state.host,
+    database: state.database,
+    local: state.local,
+    internal: state.internal,
+    ssl: state.ssl
   };
 }
 
@@ -248,7 +230,7 @@ async function closePool() {
   try {
     await pool.end();
   } catch (_) {
-    // Ignore les erreurs de fermeture: le processus va s'arrêter.
+    // Ignore : le processus s'arrête de toute façon.
   }
 }
 
@@ -256,5 +238,5 @@ module.exports = pool;
 module.exports.testConnection = testConnection;
 module.exports.closePool = closePool;
 module.exports.describeDbError = describeDbError;
-module.exports.getMissingDbEnv = getMissingDbEnv;
+module.exports.getDbEnvMissing = getDbEnvMissing;
 module.exports.getSslInfo = getSslInfo;
