@@ -38,10 +38,26 @@ function attachLocationSocket(io) {
     // des événements ciblés (demandes, réponses, états) SANS diffuser à tous.
     socket.join(`user:${userId}`);
 
+    // Limites par socket : anti-spam sans aucun log en fonctionnement normal.
+    let lastLocationAcceptedAt = 0;
+    let joinWindowStart = 0;
+    let joinCount = 0;
+
     // Demande de rejoindre une session de rencontre.
     // On vérifie que l'utilisateur appartient bien à la session et que la
     // session est active avant de le faire entrer dans le "room" de la rencontre.
     socket.on('meeting:join', async (sessionId, callback) => {
+      const now = Date.now();
+      if (now - joinWindowStart >= 60000) {
+        joinWindowStart = now;
+        joinCount = 0;
+      }
+      if (joinCount >= 10) {
+        if (callback) callback({ ok: false, message: 'Trop de tentatives.' });
+        return;
+      }
+      joinCount += 1;
+
       try {
         const session = await MeetingSession.findActiveForUser(sessionId, userId);
         if (!session) {
@@ -100,6 +116,15 @@ function attachLocationSocket(io) {
             longitude < -180 || longitude > 180) {
           return;
         }
+
+        // Anti-spam : on n'accepte qu'un envoi par seconde environ.
+        // Les envois trop rapides sont ignorés silencieusement, AVANT tout
+        // accès à la base de données.
+        const now = Date.now();
+        if (now - lastLocationAcceptedAt < 900) {
+          return;
+        }
+        lastLocationAcceptedAt = now;
 
         const session = await MeetingSession.findActiveForUser(sessionId, userId);
         if (!session) {

@@ -3,11 +3,13 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const { Server } = require('socket.io');
 
 const { port, isProduction, allowedOrigins, isOriginAllowed } = require('./config/env');
 const db = require('./config/db');
 const { runMigrations } = require('./db/migrate');
+const { apiLimiter } = require('./middleware/rateLimit');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const meetingRoutes = require('./routes/meetings');
@@ -19,6 +21,8 @@ app.disable('x-powered-by');
 // Render place l'application derrière un proxy : nécessaire pour l'IP et le
 // protocole réels (utile aux logs, rate-limit et cookies éventuels).
 app.set('trust proxy', 1);
+
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
 const corsOptions = {
   origin(origin, callback) {
@@ -76,6 +80,7 @@ app.get('/api/docs', (req, res) => {
   });
 });
 
+app.use('/api', apiLimiter);
 app.use('/api', authRoutes);
 app.use('/api', userRoutes);
 app.use('/api', meetingRoutes);
