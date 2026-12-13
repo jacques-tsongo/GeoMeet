@@ -267,7 +267,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: Demande déjà en attente
+          description: Demande déjà en attente ou rencontre déjà active
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
@@ -308,13 +308,8 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
-        '404':
-          description: Demande introuvable
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Error' }
         '409':
-          description: Demande déjà traitée
+          description: Demande déjà traitée ou rencontre déjà active
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Error' }
