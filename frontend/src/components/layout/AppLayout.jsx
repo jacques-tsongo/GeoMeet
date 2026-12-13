@@ -5,12 +5,10 @@ import { Avatar } from '../common/Avatar'
 import { Brand } from '../common/Brand'
 import { Button } from '../common/Button'
 import { useAuth } from '../../hooks/useAuth'
-import { useSocket } from '../../hooks/useSocket'
 import { displayName } from '../../lib/utils'
 
 export function AppLayout() {
   const { user, logout } = useAuth()
-  const { onlineIds } = useSocket()
   const navigate = useNavigate()
   const location = useLocation()
   const reduce = useReducedMotion()
@@ -60,14 +58,6 @@ export function AppLayout() {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <span className="hidden items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200/70 sm:inline-flex">
-              <span className="relative flex size-1.5">
-                <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-                <span className="relative inline-flex size-1.5 rounded-full bg-emerald-500" />
-              </span>
-              {onlineIds.length} en ligne
-            </span>
-
             <div className="flex items-center gap-2 rounded-full border border-slate-200/80 bg-white py-1 pl-1 pr-3 shadow-sm">
               <Avatar user={user} size="xs" />
               <span className="hidden max-w-36 truncate text-sm font-semibold text-slate-700 sm:block">

@@ -2,7 +2,6 @@ import { Check, Search, SearchX, Send, Sparkles } from 'lucide-react'
 import { Avatar } from '../common/Avatar'
 import { Button } from '../common/Button'
 import { EmptyState } from '../common/EmptyState'
-import { Presence } from '../common/Presence'
 import { Spinner } from '../common/Spinner'
 import { displayName } from '../../lib/utils'
 
@@ -83,7 +82,6 @@ export function SearchPanel({
                       <p className="truncate text-sm font-semibold text-ink-950">
                         {displayName(user)}
                       </p>
-                      <Presence online={Boolean(user.online)} className="mt-0.5" />
                     </div>
                     {alreadySent ? (
                       <span className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200/70">

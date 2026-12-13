@@ -1,7 +1,6 @@
 const jwt = require('jsonwebtoken');
 const Location = require('../models/Location');
 const MeetingSession = require('../models/MeetingSession');
-const { setOnline, setOffline, listOnlineIds } = require('../controllers/userController');
 const { isTokenRevoked } = require('../config/tokenStore');
 const { jwtSecret } = require('../config/env');
 
@@ -35,11 +34,9 @@ function attachLocationSocket(io) {
 
   io.on('connection', (socket) => {
     const userId = socket.user.id;
-    setOnline(userId, socket.id);
     // Chaque utilisateur est dans son propre "room" : cela permet d'envoyer
     // des événements ciblés (demandes, réponses, états) SANS diffuser à tous.
     socket.join(`user:${userId}`);
-    io.emit('users:online', listOnlineIds());
 
     // Demande de rejoindre une session de rencontre.
     // On vérifie que l'utilisateur appartient bien à la session et que la
@@ -130,13 +127,6 @@ function attachLocationSocket(io) {
       } catch (error) {
         socket.emit('location:error', { message: 'Position non envoyee.' });
       }
-    });
-
-    socket.on('disconnect', () => {
-      // setOffline reçoit l'identifiant du socket : un utilisateur ouvert dans
-      // plusieurs onglets reste "en ligne" tant qu'au moins un socket subsiste.
-      setOffline(userId, socket.id);
-      io.emit('users:online', listOnlineIds());
     });
   });
 }

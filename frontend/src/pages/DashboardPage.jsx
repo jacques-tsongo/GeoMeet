@@ -5,7 +5,6 @@ import {
   AlertCircle,
   Inbox,
   MapPinned,
-  Radio,
   RefreshCw,
   Send,
   Sparkles,
@@ -44,7 +43,7 @@ function PanelSkeleton() {
 
 export function DashboardPage() {
   const { user } = useAuth()
-  const { socket, onlineIds } = useSocket()
+  const { socket } = useSocket()
   const toast = useToast()
   const navigate = useNavigate()
 
@@ -292,15 +291,6 @@ export function DashboardPage() {
               <p className="mt-2 font-display text-2xl font-extrabold">{activeCount}</p>
               <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-100/80">
                 Sessions
-              </p>
-            </div>
-            <div className="rounded-2xl bg-white/[0.08] px-3 py-3 ring-1 ring-inset ring-white/15 backdrop-blur">
-              <span className="flex size-7 items-center justify-center rounded-lg bg-white/10 text-brand-200">
-                <Radio className="size-4" aria-hidden="true" />
-              </span>
-              <p className="mt-2 font-display text-2xl font-extrabold">{onlineIds.length}</p>
-              <p className="mt-0.5 text-[11px] font-semibold uppercase tracking-wide text-brand-100/80">
-                En ligne
               </p>
             </div>
           </div>
