@@ -3,6 +3,7 @@ const Location = require('../models/Location');
 const MeetingSession = require('../models/MeetingSession');
 const { setOnline, setOffline, listOnlineIds } = require('../controllers/userController');
 const { isTokenRevoked } = require('../config/tokenStore');
+const { jwtSecret } = require('../config/env');
 
 function meetingRoom(sessionId) {
   return `meeting_${sessionId}`;
@@ -18,7 +19,7 @@ function attachLocationSocket(io) {
 
     let decoded;
     try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET || 'dev_secret');
+      decoded = jwt.verify(token, jwtSecret);
     } catch (error) {
       return next(new Error('Token invalide.'));
     }

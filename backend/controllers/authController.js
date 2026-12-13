@@ -3,9 +3,9 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const { revokeToken } = require('../config/tokenStore');
+const { jwtSecret } = require('../config/env');
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const JWT_SECRET = process.env.JWT_SECRET || 'dev_secret';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
 
 function cleanString(value) {
@@ -32,7 +32,7 @@ function signToken(user) {
       prenom: user.prenom,
       jti: crypto.randomUUID()
     },
-    JWT_SECRET,
+    jwtSecret,
     { expiresIn: JWT_EXPIRES_IN }
   );
 }

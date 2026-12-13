@@ -135,16 +135,6 @@ function logStartupError(error) {
 }
 
 async function start() {
-  // En production, un secret JWT absent ou par défaut annulerait toute la
-  // sécurité des tokens : on refuse de démarrer plutôt que de fonctionner
-  // avec une valeur connue publiquement.
-  const insecureSecrets = ['dev_secret', 'change_this_secret_in_production'];
-  if (isProduction && (!process.env.JWT_SECRET || insecureSecrets.includes(process.env.JWT_SECRET))) {
-    console.error('[GeoMeet] JWT_SECRET absent ou par défaut en production. Démarrage refusé.');
-    console.error('[GeoMeet] Définissez une valeur longue et aléatoire pour JWT_SECRET.');
-    process.exit(1);
-  }
-
   if (isProduction && allowedOrigins.length === 0) {
     console.warn(
       "[GeoMeet] FRONTEND_URL n'est pas défini en production : toutes les requêtes cross-origin seront bloquées."
