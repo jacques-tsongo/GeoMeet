@@ -1,64 +1,121 @@
 # GeoMeet
 
-GeoMeet est une application web moderne de partage temporaire de localisation en temps reel entre deux utilisateurs.
+Application web de partage temporaire de localisation en temps reel entre deux utilisateurs.
 
-## Installation
+- **Frontend** : React + Vite (hebergement Vercel)
+- **Backend** : Node.js + Express + Socket.IO (hebergement Render)
+- **Base de donnees** : PostgreSQL (Render), pilote `pg` (node-postgres)
 
-1. Installer les dependances :
+> PostgreSQL est le seul SGBD utilise. MySQL a ete retire.
+
+## Architecture
+
+| Environnement | Frontend | Backend | Base de donnees |
+| --- | --- | --- | --- |
+| Local | Vite (`localhost:5173`) | Express (`localhost:5900`) | PostgreSQL Render via **External Database URL** + `sslmode=require` |
+| Production | Vercel | Render | PostgreSQL Render via **Internal Database URL** (reseau prive) |
+
+La connexion est pilotee par une seule variable : `DATABASE_URL`. Aucune URL ni
+identifiant n'est ecrit dans le code.
+
+## Installation (local)
 
 ```bash
+# Backend
 npm install
-```
 
-2. Creer la base MySQL :
-
-```bash
-mysql -u root -p < database/schema.sql
-```
-
-3. Copier l'environnement :
-
-```bash
-cp .env.example .env
-```
-
-4. Modifier `.env` avec vos identifiants MySQL, puis lancer le backend :
-
-```bash
-npm run dev
-```
-
-L'API est disponible sur `http://localhost:5900` (health : `/health`, docs : `/api/docs`).
-
-## Frontend (React + Vite)
-
-Le client React est un projet séparé dans `frontend/` :
-
-```bash
+# Frontend
 cd frontend
 npm install
-cp .env.example .env
-npm run dev
+cd ..
 ```
 
-Le client Vite est servi sur `http://localhost:5173` et appelle l'API via `VITE_API_URL`
-(par défaut `http://localhost:5900/api`) et Socket.IO via `VITE_SOCKET_URL`.
+### 1. Variables d'environnement
 
-## Déploiement
+Copier les exemples et renseigner les vraies valeurs (ne jamais committer `.env`) :
 
-- **Backend (Render)** : définir `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_PORT`,
-  `JWT_SECRET` (obligatoire en production), `DB_SSL_CA` (contenu PEM de `ca.pem`),
-  `FRONTEND_URL` (URL Vercel) et `NODE_ENV=production`.
-- **Frontend (Vercel)** : définir `VITE_API_URL` (ex : `https://xxx.onrender.com/api`) et
-  `VITE_SOCKET_URL` (ex : `https://xxx.onrender.com`), puis redéployer. Le fichier
-  `frontend/vercel.json` gère le routage SPA.
+```bash
+cp .env.example .env
+cp frontend/.env.example frontend/.env
+```
+
+Dans `.env` (backend local) :
+
+```dotenv
+PORT=5900
+JWT_SECRET=<secret long et aleatoire>
+JWT_EXPIRES_IN=7d
+
+# External Database URL Render + TLS obligatoire
+DATABASE_URL=postgresql://geomeet_user:MOT_DE_PASSE@dpg-xxxxx-a.oregon-postgres.render.com/geomeet?sslmode=require
+
+FRONTEND_URL=http://localhost:5173,https://geomeet-pi.vercel.app
+NODE_ENV=development
+```
+
+Dans `frontend/.env` :
+
+```dotenv
+VITE_API_URL=http://localhost:5900/api
+VITE_SOCKET_URL=http://localhost:5900
+```
+
+### 2. Initialiser le schema PostgreSQL
+
+```bash
+npm run db:migrate
+```
+
+Le backend applique aussi les migrations automatiquement au demarrage
+(desactivable avec `AUTO_MIGRATE=false`).
+
+### 3. Demarrer
+
+```bash
+npm run dev            # backend : http://localhost:5900
+cd frontend && npm run dev   # frontend : http://localhost:5173
+```
+
+Health : `GET /health` - Documentation API : `GET /api/docs`.
+
+## Deploiement
+
+### Render (backend)
+
+Variables d'environnement :
+
+- `DATABASE_URL` = **Internal Database URL** Render (meme region, Oregon)
+- `JWT_SECRET` = secret long et aleatoire
+- `FRONTEND_URL` = `https://geomeet-pi.vercel.app`
+- `NODE_ENV` = `production`
+- `AUTO_MIGRATE` = `true` (optionnel, defaut)
+- `PORT` est injecte automatiquement par Render
+
+Build : `npm install` - Start : `npm start`.
+
+### Vercel (frontend)
+
+Variables d'environnement (Production, puis redeployer) :
+
+- `VITE_API_URL` = `https://geomeet.onrender.com/api`
+- `VITE_SOCKET_URL` = `https://geomeet.onrender.com`
+
+Le routage SPA et les en-tetes `Cache-Control: no-store` sont geres par
+`frontend/vercel.json`.
+
+## Migrations et donnees
+
+- Migrations versionnees : `database/migrations/` (appliquees dans l'ordre).
+- Suivi : table `schema_migrations`.
+- Import depuis l'ancienne base MySQL (export JSON) :
+  voir `database/scripts/import-json.js` et placer les fichiers dans
+  `database/backup/`.
 
 ## Fonctionnalites
 
-- Inscription et connexion avec JWT.
+- Inscription / connexion JWT, revocation a la deconnexion.
 - Recherche d'utilisateurs.
-- Demandes de rencontre avec acceptation/refus.
-- Sessions de rencontre actives.
-- Partage de localisation en temps reel avec Socket.IO.
-- Carte Leaflet affichant les deux positions, distance et itineraire OSRM.
-- Tableau de bord responsive avec demandes, sessions et utilisateurs en ligne.
+- Demandes de rencontre (acceptation / refus).
+- Sessions actives et partage de localisation temps reel (Socket.IO).
+- Carte Leaflet : positions des deux participants, distance, itineraire OSRM.
+- Tableau de bord responsive.
