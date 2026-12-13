@@ -42,8 +42,6 @@ components:
         id: { type: integer }
         nom: { type: string }
         prenom: { type: string }
-        email: { type: string, format: email }
-        telephone: { type: string }
         photo: { type: string, nullable: true }
         online: { type: boolean }
     Peer:
@@ -192,7 +190,7 @@ paths:
   /api/users/search:
     get:
       tags: [Users]
-      summary: Rechercher un utilisateur (2 caractères minimum)
+      summary: Rechercher un utilisateur par nom ou prénom (2 caractères minimum)
       security: [{ bearerAuth: [] }]
       parameters:
         - in: query

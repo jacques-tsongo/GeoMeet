@@ -26,9 +26,9 @@ async function findById(id) {
 async function search(query, currentUserId) {
   const like = `%${query}%`;
   const { rows } = await db.query(
-    `SELECT id, nom, prenom, email, telephone, photo
+    `SELECT id, nom, prenom, photo
      FROM users
-     WHERE id <> $1 AND (nom ILIKE $2 OR prenom ILIKE $2 OR email ILIKE $2)
+     WHERE id <> $1 AND (nom ILIKE $2 OR prenom ILIKE $2)
      ORDER BY prenom, nom
      LIMIT 20`,
     [currentUserId, like]

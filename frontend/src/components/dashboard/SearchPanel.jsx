@@ -35,7 +35,7 @@ export function SearchPanel({
             Rechercher une personne
           </h2>
           <p className="mt-0.5 text-sm text-slate-500">
-            Par nom, prénom ou email (2 caractères minimum), puis envoyez une demande.
+            Par nom ou prénom (2 caractères minimum), puis envoyez une demande.
           </p>
         </div>
       </div>
@@ -50,7 +50,7 @@ export function SearchPanel({
             type="search"
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
-            placeholder="Ex : patrick, alice@exemple.com..."
+            placeholder="Ex : patrick, alice..."
             aria-label="Rechercher un utilisateur"
             className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-3.5 text-sm text-slate-900 shadow-sm transition placeholder:text-slate-400 focus:border-brand-400 focus:outline-none focus:ring-4 focus:ring-brand-100"
           />
@@ -83,7 +83,6 @@ export function SearchPanel({
                       <p className="truncate text-sm font-semibold text-ink-950">
                         {displayName(user)}
                       </p>
-                      <p className="truncate text-xs text-slate-500">{user.email}</p>
                       <Presence online={Boolean(user.online)} className="mt-0.5" />
                     </div>
                     {alreadySent ? (
@@ -110,7 +109,7 @@ export function SearchPanel({
             <EmptyState
               icon={SearchX}
               title="Aucun utilisateur trouvé"
-              description="Essayez un autre nom, prénom ou email."
+              description="Essayez un autre nom ou prénom."
               compact
             />
           )
