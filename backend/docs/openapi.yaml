@@ -116,7 +116,6 @@ paths:
                 prenom: { type: string }
                 email: { type: string, format: email }
                 telephone: { type: string }
-                photo: { type: string, nullable: true }
                 password: { type: string, format: password }
                 confirmPassword: { type: string, format: password }
       responses:

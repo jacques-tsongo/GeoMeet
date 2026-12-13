@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
-import { escapeAttr, escapeHtml, getInitials, haversineMeters } from '../lib/utils'
+import { escapeHtml, getInitials, haversineMeters } from '../lib/utils'
 
 const DEFAULT_MAP_CENTER = [46.6, 2.4]
 const DEFAULT_MAP_ZOOM = 6
@@ -50,9 +50,7 @@ function formatStep(step) {
 }
 
 function markerHtml(user, color) {
-  const inner = user?.photo
-    ? `<img src="${escapeAttr(user.photo)}" alt="">`
-    : `<span>${escapeHtml(getInitials(user))}</span>`
+  const inner = `<span>${escapeHtml(getInitials(user))}</span>`
   return `<div class="user-marker__bubble" style="--marker-color:${color}"><span class="user-marker__pulse"></span><span class="user-marker__inner">${inner}</span></div>`
 }
 

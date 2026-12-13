@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertCircle, Image, Lock, Mail, Phone, User, UserPlus } from 'lucide-react'
+import { AlertCircle, Lock, Mail, Phone, User, UserPlus } from 'lucide-react'
 import { Button } from '../components/common/Button'
 import { Field } from '../components/common/Field'
 import { useAuth } from '../hooks/useAuth'
@@ -11,7 +11,6 @@ const INITIAL_VALUES = {
   prenom: '',
   email: '',
   telephone: '',
-  photo: '',
   password: '',
   confirmPassword: '',
 }
@@ -39,16 +38,6 @@ export function RegisterPage() {
     else if (!EMAIL_PATTERN.test(values.email.trim())) next.email = 'Format d’email invalide.'
     if (!values.telephone.trim()) next.telephone = 'Le téléphone est requis.'
     else if (values.telephone.trim().length < 6) next.telephone = 'Numéro trop court.'
-    if (values.photo.trim()) {
-      try {
-        const url = new URL(values.photo.trim())
-        if (!['http:', 'https:'].includes(url.protocol)) {
-          next.photo = 'Utilisez une URL http(s).'
-        }
-      } catch {
-        next.photo = 'URL de photo invalide.'
-      }
-    }
     if (!values.password) next.password = 'Le mot de passe est requis.'
     else if (values.password.length < 6)
       next.password = 'Le mot de passe doit contenir au moins 6 caractères.'
@@ -72,7 +61,6 @@ export function RegisterPage() {
         prenom: values.prenom.trim(),
         email: values.email.trim(),
         telephone: values.telephone.trim(),
-        photo: values.photo.trim() || undefined,
         password: values.password,
         confirmPassword: values.confirmPassword,
       })
@@ -160,18 +148,6 @@ export function RegisterPage() {
             required
           />
         </div>
-
-        <Field
-          label="Photo (URL, facultatif)"
-          name="photo"
-          type="url"
-          icon={Image}
-          placeholder="https://..."
-          value={values.photo}
-          onChange={handleChange}
-          error={errors.photo}
-          hint="Une image carrée rend le marqueur plus lisible sur la carte."
-        />
 
         <div className="grid gap-4 sm:grid-cols-2">
           <Field

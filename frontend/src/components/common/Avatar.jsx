@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { cn, getInitials } from '../../lib/utils'
 
 const SIZES = {
@@ -10,9 +9,6 @@ const SIZES = {
 }
 
 export function Avatar({ user, size = 'md', className, ring = false }) {
-  const [failed, setFailed] = useState(false)
-  const photo = user?.photo && !failed ? user.photo : null
-
   return (
     <span
       className={cn(
@@ -22,16 +18,7 @@ export function Avatar({ user, size = 'md', className, ring = false }) {
         className,
       )}
     >
-      {photo ? (
-        <img
-          src={photo}
-          alt={`Photo de ${user?.prenom || ''} ${user?.nom || ''}`.trim()}
-          className="size-full object-cover"
-          onError={() => setFailed(true)}
-        />
-      ) : (
-        <span aria-hidden="true">{getInitials(user)}</span>
-      )}
+      <span aria-hidden="true">{getInitials(user)}</span>
     </span>
   )
 }

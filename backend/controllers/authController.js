@@ -12,16 +12,6 @@ function cleanString(value) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function isValidPhotoUrl(value) {
-  if (!value) return true;
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
-}
-
 function signToken(user) {
   // jti permet de révoquer un token précis à la déconnexion.
   return jwt.sign(
@@ -43,7 +33,6 @@ async function register(req, res) {
     const prenom = cleanString(req.body.prenom);
     const email = cleanString(req.body.email).toLowerCase();
     const telephone = cleanString(req.body.telephone);
-    const photo = cleanString(req.body.photo);
     const { password, confirmPassword } = req.body;
 
     if (!nom || !prenom || !email || !telephone || !password || !confirmPassword) {
@@ -61,9 +50,6 @@ async function register(req, res) {
     if (nom.length > 100 || prenom.length > 100 || email.length > 150 || telephone.length > 30) {
       return res.status(400).json({ message: 'Un des champs dépasse la longueur autorisée.' });
     }
-    if (photo && (!isValidPhotoUrl(photo) || photo.length > 255)) {
-      return res.status(400).json({ message: 'URL de photo invalide.' });
-    }
 
     const existing = await User.findByEmail(email);
     if (existing) {
@@ -71,7 +57,7 @@ async function register(req, res) {
     }
 
     const hash = await bcrypt.hash(password, 12);
-    const user = await User.create({ nom, prenom, email, telephone, password: hash, photo });
+    const user = await User.create({ nom, prenom, email, telephone, password: hash });
     const token = signToken(user);
     return res.status(201).json({ token, user });
   } catch (error) {

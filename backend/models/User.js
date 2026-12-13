@@ -1,11 +1,11 @@
 const db = require('../config/db');
 
-async function create({ nom, prenom, email, telephone, password, photo }) {
+async function create({ nom, prenom, email, telephone, password }) {
   const { rows } = await db.query(
-    `INSERT INTO users (nom, prenom, email, telephone, password, photo)
-     VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO users (nom, prenom, email, telephone, password)
+     VALUES ($1, $2, $3, $4, $5)
      RETURNING id`,
-    [nom, prenom, email, telephone, password, photo || null]
+    [nom, prenom, email, telephone, password]
   );
   return findById(rows[0].id);
 }
