@@ -12,6 +12,7 @@ export function AppLayout() {
   const navigate = useNavigate()
   const location = useLocation()
   const reduce = useReducedMotion()
+  const isMeetingRoute = /^\/meeting\/[^/]+/.test(location.pathname)
 
   const handleLogout = () => {
     logout()
@@ -25,6 +26,7 @@ export function AppLayout() {
         aria-hidden="true"
       />
 
+      {!isMeetingRoute ? (
       <header className="sticky top-0 z-40 border-b border-slate-200/60 bg-white/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
           <div className="flex items-center gap-2 sm:gap-6">
@@ -77,17 +79,23 @@ export function AppLayout() {
           </div>
         </div>
       </header>
+      ) : null}
 
       <motion.main
         key={location.pathname}
         initial={reduce ? false : { opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className="relative mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8"
+        className={
+          isMeetingRoute
+            ? 'relative w-full flex-1'
+            : 'relative mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 sm:py-8'
+        }
       >
         <Outlet />
       </motion.main>
 
+      {!isMeetingRoute ? (
       <footer className="mt-auto border-t border-slate-200/70 bg-white/60 backdrop-blur">
         <div className="mx-auto flex w-full max-w-6xl flex-col items-center justify-between gap-2 px-4 py-5 text-xs text-slate-500 sm:flex-row sm:px-6">
           <p className="flex items-center gap-1.5">
@@ -100,6 +108,7 @@ export function AppLayout() {
           </p>
         </div>
       </footer>
+      ) : null}
     </div>
   )
 }
