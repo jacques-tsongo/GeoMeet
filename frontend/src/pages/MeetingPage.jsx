@@ -70,6 +70,7 @@ export function MeetingPage() {
     applyPosition,
     applyRemotePosition,
     fitMapToPositions,
+    mapStatus,
   } = useMeetingMap({ containerRef, currentUser: user, session })
 
   useEffect(() => {
@@ -361,6 +362,47 @@ export function MeetingPage() {
     <div className="relative h-dvh w-full overflow-hidden bg-slate-200">
       <div ref={containerRef} className="absolute inset-0 z-0" aria-label="Carte de la rencontre" />
 
+      {session && !mapStatus.hasView && !mapStatus.degraded && !mapStatus.offline ? (
+        <div className="pointer-events-none absolute inset-0 z-[540] flex items-center justify-center px-6">
+          <div className="flex items-center gap-2 rounded-2xl border border-white/60 bg-white/90 px-4 py-3 text-sm font-semibold text-slate-600 shadow-float backdrop-blur-xl">
+            <Spinner className="size-4" />
+            En attente des positions GPS...
+          </div>
+        </div>
+      ) : null}
+
+      {mapStatus.hasView && mapStatus.loading > 0 && !mapStatus.degraded && !mapStatus.offline ? (
+        <div
+          role="status"
+          className="pointer-events-none absolute bottom-20 left-1/2 z-[560] flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/60 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-float backdrop-blur-xl"
+        >
+          <Spinner className="size-3.5" />
+          Chargement de la carte...
+        </div>
+      ) : null}
+
+      {mapStatus.degraded || mapStatus.offline ? (
+        <div
+          role="status"
+          className="absolute left-1/2 top-20 z-[610] flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/95 px-3 py-2 text-xs font-semibold text-amber-800 shadow-float backdrop-blur-xl"
+        >
+          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+          <span>
+            {mapStatus.offline
+              ? 'Connexion réseau indisponible.'
+              : 'Cartographie momentanément indisponible.'}
+          </span>
+          <button
+            type="button"
+            onClick={mapStatus.retryTiles}
+            disabled={mapStatus.offline}
+            className="rounded-lg px-2 py-1 font-bold underline decoration-amber-400 underline-offset-2 hover:bg-amber-100 disabled:opacity-50"
+          >
+            Réessayer
+          </button>
+        </div>
+      ) : null}
+
       {session ? (
         <header className="pointer-events-none absolute inset-x-0 top-0 z-[600] p-3 sm:p-4">
           <div className="pointer-events-auto mx-auto flex max-w-6xl items-center gap-2 rounded-2xl border border-white/60 bg-white/85 px-3 py-2 shadow-float ring-1 ring-black/5 backdrop-blur-xl sm:gap-3">
@@ -455,7 +497,7 @@ export function MeetingPage() {
               />
               <p className="relative flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-brand-100">
                 <Route className="size-3" aria-hidden="true" />
-                Distance
+                Distance directe
               </p>
               <p className="relative mt-1 font-display text-lg font-extrabold">{metrics.distanceText}</p>
             </div>
