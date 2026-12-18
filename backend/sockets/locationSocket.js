@@ -1,8 +1,8 @@
 const jwt = require('jsonwebtoken');
 const Location = require('../models/Location');
 const MeetingSession = require('../models/MeetingSession');
-const { setOnline, setOffline, listOnlineIds } = require('../controllers/userController');
 const { isTokenRevoked } = require('../config/tokenStore');
+const { jwtSecret } = require('../config/env');
 
 function meetingRoom(sessionId) {
   return `meeting_${sessionId}`;
@@ -18,7 +18,7 @@ function attachLocationSocket(io) {
 
     let decoded;
     try {
-      decoded = jwt.verify(token, process.env.JWT_SECRET || 'dev_secret');
+      decoded = jwt.verify(token, jwtSecret);
     } catch (error) {
       return next(new Error('Token invalide.'));
     }
@@ -34,16 +34,30 @@ function attachLocationSocket(io) {
 
   io.on('connection', (socket) => {
     const userId = socket.user.id;
-    setOnline(userId, socket.id);
     // Chaque utilisateur est dans son propre "room" : cela permet d'envoyer
     // des événements ciblés (demandes, réponses, états) SANS diffuser à tous.
     socket.join(`user:${userId}`);
-    io.emit('users:online', listOnlineIds());
+
+    // Limites par socket : anti-spam sans aucun log en fonctionnement normal.
+    let lastLocationAcceptedAt = 0;
+    let joinWindowStart = 0;
+    let joinCount = 0;
 
     // Demande de rejoindre une session de rencontre.
     // On vérifie que l'utilisateur appartient bien à la session et que la
     // session est active avant de le faire entrer dans le "room" de la rencontre.
     socket.on('meeting:join', async (sessionId, callback) => {
+      const now = Date.now();
+      if (now - joinWindowStart >= 60000) {
+        joinWindowStart = now;
+        joinCount = 0;
+      }
+      if (joinCount >= 10) {
+        if (callback) callback({ ok: false, message: 'Trop de tentatives.' });
+        return;
+      }
+      joinCount += 1;
+
       try {
         const session = await MeetingSession.findActiveForUser(sessionId, userId);
         if (!session) {
@@ -59,26 +73,28 @@ function attachLocationSocket(io) {
         // que les DEUX marqueurs soient visibles dès l'ouverture de la carte.
         socket.to(roomId).emit('meeting:peer-joined', { userId, sessionId });
 
-        // Renvoie les dernières positions connues des deux participants.
-        // Cela permet au client de resynchroniser l'état dès la (re)connexion
-        // sans attendre le prochain signal GPS. On ajoute un timestamp (epoch
-        // ms) pour que le client puisse ignorer une position plus ancienne
-        // que celle qu'il affiche déjà (évite les marqueurs qui "reculent").
-        const [locUser1, locUser2] = await Promise.all([
-          Location.findByUserId(session.user1_id),
-          Location.findByUserId(session.user2_id)
-        ]);
+        // Renvoie UNIQUEMENT la position récente du partenaire (ou null).
+        // Sa propre position ne vient jamais de la base : le client utilise
+        // exclusivement son GPS. Une position de plus de 120 s est considérée
+        // comme périmée et n'est pas renvoyée.
+        const peerId = Number(session.user1_id) === Number(userId)
+          ? session.user2_id
+          : session.user1_id;
+        const partnerLocation = await Location.findRecentByUserId(peerId, 120);
         const withTimestamp = (loc) => {
           if (!loc) return null;
           const ts = new Date(loc.updated_at).getTime();
           return { ...loc, timestamp: isFinite(ts) ? ts : Date.now() };
         };
-        const locations = {
-          [session.user1_id]: withTimestamp(locUser1),
-          [session.user2_id]: withTimestamp(locUser2)
-        };
 
-        if (callback) callback({ ok: true, roomId, session, locations });
+        if (callback) {
+          callback({
+            ok: true,
+            roomId,
+            session,
+            partnerLocation: withTimestamp(partnerLocation)
+          });
+        }
       } catch (error) {
         if (callback) callback({ ok: false, message: 'Impossible de rejoindre la rencontre.' });
       }
@@ -102,6 +118,25 @@ function attachLocationSocket(io) {
             longitude < -180 || longitude > 180) {
           return;
         }
+
+        // Anti-spam : on n'accepte qu'un envoi par seconde environ.
+        // Les envois trop rapides sont ignorés silencieusement, AVANT tout
+        // accès à la base de données.
+        const now = Date.now();
+
+        // Une mesure GPS trop ancienne (> 120 s) ou aberrante (> 30 s dans le
+        // futur) est ignorée. Sans timestamp, on conserve le comportement
+        // existant (Date.now() plus bas).
+        if (Number.isFinite(payload.timestamp)) {
+          if (payload.timestamp < now - 120000 || payload.timestamp > now + 30000) {
+            return;
+          }
+        }
+
+        if (now - lastLocationAcceptedAt < 900) {
+          return;
+        }
+        lastLocationAcceptedAt = now;
 
         const session = await MeetingSession.findActiveForUser(sessionId, userId);
         if (!session) {
@@ -129,13 +164,6 @@ function attachLocationSocket(io) {
       } catch (error) {
         socket.emit('location:error', { message: 'Position non envoyee.' });
       }
-    });
-
-    socket.on('disconnect', () => {
-      // setOffline reçoit l'identifiant du socket : un utilisateur ouvert dans
-      // plusieurs onglets reste "en ligne" tant qu'au moins un socket subsiste.
-      setOffline(userId, socket.id);
-      io.emit('users:online', listOnlineIds());
     });
   });
 }

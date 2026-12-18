@@ -4,6 +4,29 @@ const port = Number(process.env.PORT || 5900);
 
 const isProduction = String(process.env.NODE_ENV || '').toLowerCase() === 'production';
 
+// Le secret JWT est validé UNE SEULE fois, au chargement de ce module, dans
+// tous les environnements. Aucun fonctionnement avec une valeur par défaut.
+const FORBIDDEN_SECRETS = new Set([
+  'dev_secret',
+  'change_this_secret_in_production'
+]);
+
+function resolveJwtSecret() {
+  const secret = process.env.JWT_SECRET;
+  if (
+    typeof secret !== 'string' ||
+    secret.trim() === '' ||
+    secret.length < 32 ||
+    FORBIDDEN_SECRETS.has(secret)
+  ) {
+    console.error('JWT_SECRET absent ou trop faible (32 caractères minimum). Voir .env.example.');
+    process.exit(1);
+  }
+  return secret;
+}
+
+const jwtSecret = resolveJwtSecret();
+
 // FRONTEND_URL accepte plusieurs origines séparées par des virgules
 // (ex : production Vercel + domaines Preview).
 const frontendOrigins = String(process.env.FRONTEND_URL || '')
@@ -37,5 +60,6 @@ module.exports = {
   port,
   isProduction,
   allowedOrigins,
-  isOriginAllowed
+  isOriginAllowed,
+  jwtSecret
 };

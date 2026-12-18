@@ -6,7 +6,6 @@ import { SocketContext } from './socketContext'
 export function SocketProvider({ children }) {
   const { token } = useAuth()
   const [socket, setSocket] = useState(null)
-  const [onlineIds, setOnlineIds] = useState([])
 
   useEffect(() => {
     if (!token) {
@@ -21,29 +20,12 @@ export function SocketProvider({ children }) {
     }
     queueMicrotask(() => setSocket(instance))
 
-    const handleOnline = (ids) => {
-      setOnlineIds(Array.isArray(ids) ? ids.map(Number) : [])
-    }
-
-    instance.on('users:online', handleOnline)
-
-    return () => {
-      instance.off('users:online', handleOnline)
-    }
+    return undefined
   }, [token])
 
   const effectiveSocket = useMemo(() => (token ? socket : null), [token, socket])
-  const effectiveOnlineIds = useMemo(() => (token ? onlineIds : []), [token, onlineIds])
-  const onlineSet = useMemo(() => new Set(effectiveOnlineIds), [effectiveOnlineIds])
 
-  const value = useMemo(
-    () => ({
-      socket: effectiveSocket,
-      onlineIds: effectiveOnlineIds,
-      isOnline: (userId) => onlineSet.has(Number(userId)),
-    }),
-    [effectiveSocket, effectiveOnlineIds, onlineSet],
-  )
+  const value = useMemo(() => ({ socket: effectiveSocket }), [effectiveSocket])
 
   return <SocketContext.Provider value={value}>{children}</SocketContext.Provider>
 }

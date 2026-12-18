@@ -3,11 +3,13 @@ const path = require('path');
 const http = require('http');
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
 const { Server } = require('socket.io');
 
 const { port, isProduction, allowedOrigins, isOriginAllowed } = require('./config/env');
 const db = require('./config/db');
 const { runMigrations } = require('./db/migrate');
+const { apiLimiter } = require('./middleware/rateLimit');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
 const meetingRoutes = require('./routes/meetings');
@@ -19,6 +21,8 @@ app.disable('x-powered-by');
 // Render place l'application derrière un proxy : nécessaire pour l'IP et le
 // protocole réels (utile aux logs, rate-limit et cookies éventuels).
 app.set('trust proxy', 1);
+
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 
 const corsOptions = {
   origin(origin, callback) {
@@ -76,6 +80,7 @@ app.get('/api/docs', (req, res) => {
   });
 });
 
+app.use('/api', apiLimiter);
 app.use('/api', authRoutes);
 app.use('/api', userRoutes);
 app.use('/api', meetingRoutes);
@@ -135,16 +140,6 @@ function logStartupError(error) {
 }
 
 async function start() {
-  // En production, un secret JWT absent ou par défaut annulerait toute la
-  // sécurité des tokens : on refuse de démarrer plutôt que de fonctionner
-  // avec une valeur connue publiquement.
-  const insecureSecrets = ['dev_secret', 'change_this_secret_in_production'];
-  if (isProduction && (!process.env.JWT_SECRET || insecureSecrets.includes(process.env.JWT_SECRET))) {
-    console.error('[GeoMeet] JWT_SECRET absent ou par défaut en production. Démarrage refusé.');
-    console.error('[GeoMeet] Définissez une valeur longue et aléatoire pour JWT_SECRET.');
-    process.exit(1);
-  }
-
   if (isProduction && allowedOrigins.length === 0) {
     console.warn(
       "[GeoMeet] FRONTEND_URL n'est pas défini en production : toutes les requêtes cross-origin seront bloquées."

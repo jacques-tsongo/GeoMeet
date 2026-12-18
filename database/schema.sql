@@ -14,3 +14,4 @@
 -- ============================================================
 
 \ir migrations/001_initial_schema.sql
+\ir migrations/002_securite_lot1.sql

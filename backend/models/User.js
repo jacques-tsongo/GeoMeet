@@ -1,11 +1,11 @@
 const db = require('../config/db');
 
-async function create({ nom, prenom, email, telephone, password, photo }) {
+async function create({ nom, prenom, email, telephone, password }) {
   const { rows } = await db.query(
-    `INSERT INTO users (nom, prenom, email, telephone, password, photo)
-     VALUES ($1, $2, $3, $4, $5, $6)
+    `INSERT INTO users (nom, prenom, email, telephone, password)
+     VALUES ($1, $2, $3, $4, $5)
      RETURNING id`,
-    [nom, prenom, email, telephone, password, photo || null]
+    [nom, prenom, email, telephone, password]
   );
   return findById(rows[0].id);
 }
@@ -26,9 +26,9 @@ async function findById(id) {
 async function search(query, currentUserId) {
   const like = `%${query}%`;
   const { rows } = await db.query(
-    `SELECT id, nom, prenom, email, telephone, photo
+    `SELECT id, nom, prenom, photo
      FROM users
-     WHERE id <> $1 AND (nom ILIKE $2 OR prenom ILIKE $2 OR email ILIKE $2)
+     WHERE id <> $1 AND (nom ILIKE $2 OR prenom ILIKE $2)
      ORDER BY prenom, nom
      LIMIT 20`,
     [currentUserId, like]

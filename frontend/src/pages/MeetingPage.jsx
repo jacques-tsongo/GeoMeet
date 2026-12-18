@@ -52,6 +52,7 @@ export function MeetingPage() {
   const lastSentPositionRef = useRef(null)
   const lastSentAtRef = useRef(0)
   const hasSentAnyPositionRef = useRef(false)
+  const lastFixRef = useRef(null)
 
   const [session, setSession] = useState(null)
   const [loading, setLoading] = useState(Boolean(sessionId))
@@ -69,7 +70,7 @@ export function MeetingPage() {
     applyPosition,
     applyRemotePosition,
     fitMapToPositions,
-    getPosition,
+    mapStatus,
   } = useMeetingMap({ containerRef, currentUser: user, session })
 
   useEffect(() => {
@@ -105,6 +106,7 @@ export function MeetingPage() {
     lastSentPositionRef.current = null
     lastSentAtRef.current = 0
     hasSentAnyPositionRef.current = false
+    lastFixRef.current = null
   }, [session?.id])
 
   const stopWatching = useCallback(() => {
@@ -133,6 +135,9 @@ export function MeetingPage() {
           timestamp: position.timestamp,
         }
 
+        // Dernière mesure GPS réelle : seule source autorisée pour renvoyer
+        // une position au partenaire (jamais un point lu en base).
+        lastFixRef.current = payload
         applyPosition(user.id, user, payload, { animate: false })
 
         const moved = lastSentPositionRef.current
@@ -164,10 +169,9 @@ export function MeetingPage() {
     if (document.visibilityState !== 'visible' || watchIdRef.current === null) return
     if (!session || !user) return
 
-    const myPosition = getPosition(user.id)
-    if (!myPosition) return
-
-    const age = Date.now() - Number(myPosition.timestamp || 0)
+    // On se base uniquement sur la dernière vraie mesure GPS connue.
+    const lastFix = lastFixRef.current
+    const age = lastFix ? Date.now() - Number(lastFix.timestamp || 0) : Infinity
     if (Number.isFinite(age) && age < REFRESH_ON_VISIBLE_MS) return
 
     navigator.geolocation.getCurrentPosition(
@@ -179,6 +183,7 @@ export function MeetingPage() {
           accuracy: position.coords.accuracy,
           timestamp: position.timestamp,
         }
+        lastFixRef.current = payload
         applyPosition(user.id, user, payload, { animate: false })
         firstLiveFixPendingRef.current = false
         hasSentAnyPositionRef.current = true
@@ -192,7 +197,7 @@ export function MeetingPage() {
       () => {},
       { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 },
     )
-  }, [session, user, applyPosition, getPosition, socket])
+  }, [session, user, applyPosition, socket])
 
   const joinSession = useCallback(() => {
     if (!socket || !session || !user) return Promise.resolve()
@@ -210,66 +215,30 @@ export function MeetingPage() {
         }
 
         joinedRef.current = true
-        const locations = response.locations || {}
 
-        const myLocation = locations[String(user.id)]
-        if (myLocation && myLocation.latitude != null) {
-          applyPosition(
-            user.id,
-            user,
-            {
-              latitude: Number(myLocation.latitude),
-              longitude: Number(myLocation.longitude),
-              accuracy: myLocation.accuracy,
-              timestamp: myLocation.timestamp,
-            },
-            { animate: false },
-          )
-          lastSentPositionRef.current = {
-            latitude: Number(myLocation.latitude),
-            longitude: Number(myLocation.longitude),
-          }
-        }
-
-        const peerLocation = locations[String(session.peer.id)]
-        if (peerLocation && peerLocation.latitude != null) {
+        // Le serveur ne renvoie que la position RÉCENTE du partenaire (ou null).
+        // Sa propre position ne vient jamais de la base : uniquement du GPS.
+        const partnerLocation = response.partnerLocation
+        if (partnerLocation && partnerLocation.latitude != null) {
           applyPosition(
             session.peer.id,
             session.peer,
             {
-              latitude: Number(peerLocation.latitude),
-              longitude: Number(peerLocation.longitude),
-              accuracy: peerLocation.accuracy,
-              timestamp: peerLocation.timestamp,
+              latitude: Number(partnerLocation.latitude),
+              longitude: Number(partnerLocation.longitude),
+              accuracy: partnerLocation.accuracy,
+              timestamp: partnerLocation.timestamp,
             },
             { animate: false },
           )
         }
 
         fitMapToPositions()
-
-        const myPosition = getPosition(user.id)
-        if (myPosition && !hasSentAnyPositionRef.current) {
-          hasSentAnyPositionRef.current = true
-          lastSentPositionRef.current = {
-            latitude: myPosition.latitude,
-            longitude: myPosition.longitude,
-          }
-          lastSentAtRef.current = Date.now()
-          socket.emit('location:update', {
-            sessionId: session.id,
-            latitude: myPosition.latitude,
-            longitude: myPosition.longitude,
-            accuracy: myPosition.accuracy,
-            timestamp: Date.now(),
-          })
-        }
-
         startWatching()
         resolve()
       })
     })
-  }, [socket, session, user, applyPosition, fitMapToPositions, getPosition, startWatching])
+  }, [socket, session, user, applyPosition, fitMapToPositions, startWatching])
 
   useEffect(() => {
     if (!socket || !session || !user) return undefined
@@ -290,16 +259,32 @@ export function MeetingPage() {
 
     const handlePeerJoined = (payload) => {
       if (!payload || Number(payload.userId) === Number(user.id)) return
-      const myPosition = getPosition(user.id)
-      if (!myPosition) return
 
-      socket.emit('location:update', {
-        sessionId: session.id,
-        latitude: myPosition.latitude,
-        longitude: myPosition.longitude,
-        accuracy: myPosition.accuracy,
-        timestamp: myPosition.timestamp || Date.now(),
-      })
+      // On renvoie la dernière vraie mesure GPS si elle date de 30 s ou moins,
+      // avec son timestamp d'origine. Sinon, on fait UNE mesure fraîche.
+      const lastFix = lastFixRef.current
+      const age = lastFix ? Date.now() - Number(lastFix.timestamp || 0) : Infinity
+      if (lastFix && Number.isFinite(age) && age <= 30000) {
+        socket.emit('location:update', lastFix)
+        return
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          const freshPayload = {
+            sessionId: session.id,
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            accuracy: position.coords.accuracy,
+            timestamp: position.timestamp,
+          }
+          lastFixRef.current = freshPayload
+          applyPosition(user.id, user, freshPayload, { animate: false })
+          socket.emit('location:update', freshPayload)
+        },
+        () => {},
+        { enableHighAccuracy: true, maximumAge: 0, timeout: 8000 },
+      )
     }
 
     const handleEnded = () => {
@@ -338,8 +323,8 @@ export function MeetingPage() {
     session,
     user,
     joinSession,
+    applyPosition,
     applyRemotePosition,
-    getPosition,
     stopWatching,
     toast,
     navigate,
@@ -376,6 +361,47 @@ export function MeetingPage() {
   return (
     <div className="relative h-dvh w-full overflow-hidden bg-slate-200">
       <div ref={containerRef} className="absolute inset-0 z-0" aria-label="Carte de la rencontre" />
+
+      {session && !mapStatus.hasView && !mapStatus.degraded && !mapStatus.offline ? (
+        <div className="pointer-events-none absolute inset-0 z-[540] flex items-center justify-center px-6">
+          <div className="flex items-center gap-2 rounded-2xl border border-white/60 bg-white/90 px-4 py-3 text-sm font-semibold text-slate-600 shadow-float backdrop-blur-xl">
+            <Spinner className="size-4" />
+            En attente des positions GPS...
+          </div>
+        </div>
+      ) : null}
+
+      {mapStatus.hasView && mapStatus.loading > 0 && !mapStatus.degraded && !mapStatus.offline ? (
+        <div
+          role="status"
+          className="pointer-events-none absolute bottom-20 left-1/2 z-[560] flex -translate-x-1/2 items-center gap-2 rounded-full border border-white/60 bg-white/90 px-3 py-1.5 text-xs font-semibold text-slate-600 shadow-float backdrop-blur-xl"
+        >
+          <Spinner className="size-3.5" />
+          Chargement de la carte...
+        </div>
+      ) : null}
+
+      {mapStatus.degraded || mapStatus.offline ? (
+        <div
+          role="status"
+          className="absolute left-1/2 top-20 z-[610] flex w-max max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/95 px-3 py-2 text-xs font-semibold text-amber-800 shadow-float backdrop-blur-xl"
+        >
+          <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
+          <span>
+            {mapStatus.offline
+              ? 'Connexion réseau indisponible.'
+              : 'Cartographie momentanément indisponible.'}
+          </span>
+          <button
+            type="button"
+            onClick={mapStatus.retryTiles}
+            disabled={mapStatus.offline}
+            className="rounded-lg px-2 py-1 font-bold underline decoration-amber-400 underline-offset-2 hover:bg-amber-100 disabled:opacity-50"
+          >
+            Réessayer
+          </button>
+        </div>
+      ) : null}
 
       {session ? (
         <header className="pointer-events-none absolute inset-x-0 top-0 z-[600] p-3 sm:p-4">
@@ -471,7 +497,7 @@ export function MeetingPage() {
               />
               <p className="relative flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-brand-100">
                 <Route className="size-3" aria-hidden="true" />
-                Distance
+                Distance directe
               </p>
               <p className="relative mt-1 font-display text-lg font-extrabold">{metrics.distanceText}</p>
             </div>

@@ -1,5 +1,6 @@
 const express = require('express');
 const auth = require('../middleware/authMiddleware');
+const { meetingRequestLimiter } = require('../middleware/rateLimit');
 const {
   createRequest,
   respondToRequest,
@@ -11,7 +12,7 @@ const {
 const router = express.Router();
 
 router.get('/meetings/dashboard', auth, dashboard);
-router.post('/meetings/request', auth, createRequest);
+router.post('/meetings/request', auth, meetingRequestLimiter, createRequest);
 router.patch('/meetings/request/:id', auth, respondToRequest);
 router.get('/meetings/session/:id', auth, getSession);
 router.patch('/meetings/session/:id/end', auth, endSession);
